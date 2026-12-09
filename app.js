@@ -11,10 +11,10 @@ var state=JSON.parse(JSON.stringify(M)); // editable weights / variables
 // ---------- map ----------
 var map=L.map("map",{preferCanvas:true}).setView([-1.0,33.0],7);
 var base={
- "Streets":L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap contributors"}),
+ "OpenStreetMap":L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"}),
  "Satellite":L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:18,attribution:"Tiles &copy; Esri"}),
  "Light":L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap, &copy; CARTO"})};
-base["Light"].addTo(map); L.control.layers(base,null,{position:"topleft"}).addTo(map);
+base["OpenStreetMap"].addTo(map); L.control.layers(base,null,{position:"topleft"}).addTo(map);
 var layer=L.layerGroup().addTo(map), markers={};
 
 // ---------- controls ----------
