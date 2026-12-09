@@ -129,7 +129,7 @@ function legend(mode,max){
   else if(mode==="score") h+='<div><i style="background:'+ramp(0)+'"></i>low &nbsp;<i style="background:'+ramp(.5)+'"></i>&nbsp;<i style="background:'+ramp(1)+'"></i>high ('+max.toFixed(2)+')</div>';
   else if(mode==="country") Object.keys(CCOL).forEach(function(k){h+='<div><i style="background:'+CCOL[k]+'"></i>'+k+'</div>';});
   else h+='<div><i style="background:#2e7d32"></i>Yes</div><div><i style="background:#bdbdbd"></i>No</div>';
-  h+='<div><i style="background:#fff"></i>hollow ring = unverified coordinates</div>'; $("legend").innerHTML=h; }
+  $("legend").innerHTML=h; }
 
 function update(){
   var sites=filtered(); _n=sites.length; var res=score(sites); shown=res.ord;
@@ -139,8 +139,8 @@ function update(){
   var pts=[];
   sites.forEach(function(s){
     if(typeof s["#85"]!=="number"||typeof s["#86"]!=="number") return;
-    var col=colorOf(s,mode,maxS), un=s.q==="u";
-    var m=L.circleMarker([s["#85"],s["#86"]],{radius:radiusOf(s,sizeMode,maxB,maxS),color:un?col:"#222",weight:un?2.5:1,fillColor:col,fillOpacity:un?0.08:0.85});
+    var col=colorOf(s,mode,maxS);
+    var m=L.circleMarker([s["#85"],s["#86"]],{radius:radiusOf(s,sizeMode,maxB,maxS),color:"#222",weight:1,fillColor:col,fillOpacity:0.85});
     m.bindPopup(function(){return popup(s)},{maxWidth:320}); m.bindTooltip((s["#14"]||"Site")+" (rank "+s._rank+")");
     m.addTo(layer); markers[s["#1"]]=m; pts.push([s["#85"],s["#86"]]); });
   legend(mode,maxS);
