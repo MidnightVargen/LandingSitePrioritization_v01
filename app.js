@@ -25,6 +25,13 @@ fillSelect("fCountry",["Kenya","Tanzania","Uganda"]);
 var regions=[]; S.forEach(function(s){ if(s["#5"]&&regions.indexOf(s["#5"])<0) regions.push(s["#5"]); }); regions.sort();
 fillSelect("fRegion",regions);
 
+function styleDir(el){
+  var hi=el.value==="higher";
+  el.style.backgroundColor=hi?"#e8f5e9":"#ffebee";
+  el.style.color=hi?"#1b5e20":"#b71c1c";
+  el.style.borderColor=hi?"#a5d6a7":"#ef9a9a";
+}
+
 function buildWeights(){
   $("pillarList").innerHTML=state.pillars.map(function(p,i){
     return '<div class="prow" style="border-color:'+PCOL[p.name]+'"><div class="ph"><span>'+p.name+'</span><span id="pw'+i+'">'+p.weight.toFixed(2)+'</span></div>'+
@@ -37,12 +44,12 @@ function buildVars(){
     h+='<div class="vgroup" style="background:'+PCOL[p.name]+';'+(p.name==="Health & Social"?'color:#3e2f00':'')+'">'+p.name+'</div>';
     state.vars.forEach(function(v,i){ if(v.pillar!==p.name) return;
       h+='<div class="vrow'+(v.include?'':' off')+'"><input type="checkbox" data-i="'+i+'" class="vinc"'+(v.include?' checked':'')+'><span title="'+v.num+'">'+v.name+' ('+v.num+')</span>'+
-      '<select data-i="'+i+'" class="vdir"><option value="higher"'+(v.dir==="higher"?' selected':'')+'>Higher +</option><option value="lower"'+(v.dir==="lower"?' selected':'')+'>Lower &minus;</option></select>'+
+      '<select data-i="'+i+'" class="vdir"><option value="higher" style="background:#e8f5e9;color:#1b5e20"'+(v.dir==="higher"?' selected':'')+'>Higher +</option><option value="lower" style="background:#ffebee;color:#b71c1c"'+(v.dir==="lower"?' selected':'')+'>Lower &minus;</option></select>'+
       '<input type="number" min="0" step="0.25" value="'+v.weight+'" data-i="'+i+'" class="vw"></div>'; });
   });
   $("varList").innerHTML=h;
   document.querySelectorAll(".vinc").forEach(function(e){e.onchange=function(){state.vars[+e.dataset.i].include=e.checked;e.parentNode.classList.toggle("off",!e.checked);update();}});
-  document.querySelectorAll(".vdir").forEach(function(e){e.onchange=function(){state.vars[+e.dataset.i].dir=e.value;update();}});
+  document.querySelectorAll(".vdir").forEach(function(e){styleDir(e);e.onchange=function(){state.vars[+e.dataset.i].dir=e.value;styleDir(e);update();};});
   document.querySelectorAll(".vw").forEach(function(e){e.oninput=function(){state.vars[+e.dataset.i].weight=Math.max(0,+e.value||0);update();}});
 }
 document.querySelectorAll(".tab").forEach(function(t){ t.onclick=function(){
