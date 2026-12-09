@@ -1,0 +1,161 @@
+(function(){
+"use strict";
+var M=window.MODEL, S=window.SITES;
+var PCOL={"Economic / Commercial":"#1565C0","Infrastructure Gap":"#EF6C00","Administrative Capacity":"#6A1B9A","Health & Social":"#F9A825","Illegal Fishing":"#C62828"};
+var TIERS=[["Tier 1 (Top 5%)","#1b5e20"],["Tier 2 (Top 15%)","#7cb342"],["Tier 3 (Top 30%)","#fdd835"],["Tier 4 (Standard)","#9e9e9e"]];
+var CCOL={"Kenya":"#e53935","Tanzania":"#1e88e5","Uganda":"#43a047"};
+var $=function(id){return document.getElementById(id)};
+var DEF=JSON.parse(JSON.stringify(M));
+var state=JSON.parse(JSON.stringify(M)); // editable weights / variables
+
+// ---------- map ----------
+var map=L.map("map",{preferCanvas:true}).setView([-1.0,33.0],7);
+var base={
+ "Streets":L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap contributors"}),
+ "Satellite":L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:18,attribution:"Tiles &copy; Esri"}),
+ "Light":L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap, &copy; CARTO"})};
+base["Light"].addTo(map); L.control.layers(base,null,{position:"topleft"}).addTo(map);
+var layer=L.layerGroup().addTo(map), markers={};
+
+// ---------- controls ----------
+function fillSelect(id,vals){ $(id).innerHTML='<option value="all">(All)</option>'+vals.map(function(v){return '<option>'+v+'</option>'}).join(""); }
+fillSelect("fCountry",["Kenya","Tanzania","Uganda"]);
+var regions=[]; S.forEach(function(s){ if(s["#5"]&&regions.indexOf(s["#5"])<0) regions.push(s["#5"]); }); regions.sort();
+fillSelect("fRegion",regions);
+
+function buildWeights(){
+  $("pillarList").innerHTML=state.pillars.map(function(p,i){
+    return '<div class="prow" style="border-color:'+PCOL[p.name]+'"><div class="ph"><span>'+p.name+'</span><span id="pw'+i+'">'+p.weight.toFixed(2)+'</span></div>'+
+    '<input type="range" min="0" max="1" step="0.05" value="'+p.weight+'" data-i="'+i+'" class="pslider"><small id="pe'+i+'"></small></div>';}).join("");
+  document.querySelectorAll(".pslider").forEach(function(el){ el.oninput=function(){ state.pillars[+el.dataset.i].weight=+el.value; $("pw"+el.dataset.i).textContent=(+el.value).toFixed(2); update(); }; });
+}
+function buildVars(){
+  var h="";
+  state.pillars.forEach(function(p){
+    h+='<div class="vgroup" style="background:'+PCOL[p.name]+';'+(p.name==="Health & Social"?'color:#3e2f00':'')+'">'+p.name+'</div>';
+    state.vars.forEach(function(v,i){ if(v.pillar!==p.name) return;
+      h+='<div class="vrow'+(v.include?'':' off')+'"><input type="checkbox" data-i="'+i+'" class="vinc"'+(v.include?' checked':'')+'><span title="'+v.num+'">'+v.name+' ('+v.num+')</span>'+
+      '<select data-i="'+i+'" class="vdir"><option value="higher"'+(v.dir==="higher"?' selected':'')+'>Higher +</option><option value="lower"'+(v.dir==="lower"?' selected':'')+'>Lower &minus;</option></select>'+
+      '<input type="number" min="0" step="0.25" value="'+v.weight+'" data-i="'+i+'" class="vw"></div>'; });
+  });
+  $("varList").innerHTML=h;
+  document.querySelectorAll(".vinc").forEach(function(e){e.onchange=function(){state.vars[+e.dataset.i].include=e.checked;e.parentNode.classList.toggle("off",!e.checked);update();}});
+  document.querySelectorAll(".vdir").forEach(function(e){e.onchange=function(){state.vars[+e.dataset.i].dir=e.value;update();}});
+  document.querySelectorAll(".vw").forEach(function(e){e.oninput=function(){state.vars[+e.dataset.i].weight=Math.max(0,+e.value||0);update();}});
+}
+document.querySelectorAll(".tab").forEach(function(t){ t.onclick=function(){
+  document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("active")}); document.querySelectorAll(".panel").forEach(function(x){x.classList.remove("active")});
+  t.classList.add("active"); $("tab-"+t.dataset.tab).classList.add("active"); }; });
+["fCountry","fAgents","fRegion","fIsland","fQual"].forEach(function(id){ $(id).onchange=function(){window._fit=true;update();}; });
+["colorBy","sizeBy"].forEach(function(id){ $(id).onchange=update; });
+$("fBoats").oninput=function(){ $("boatsVal").textContent=this.value; update(); };
+$("fSearch").oninput=function(){window._fit=true;update();};
+$("resetBtn").onclick=function(){ ["fCountry","fAgents","fRegion","fIsland","fQual"].forEach(function(id){$(id).value="all"}); $("fBoats").value=0; $("boatsVal").textContent=0; $("fSearch").value=""; window._fit=true; update(); };
+$("resetW").onclick=function(){ state=JSON.parse(JSON.stringify(DEF)); buildWeights(); buildVars(); update(); };
+
+// ---------- scoring (mirrors the Excel model) ----------
+function filtered(){
+  var c=$("fCountry").value,a=$("fAgents").value,r=$("fRegion").value,i=$("fIsland").value,q=$("fQual").value,b=+$("fBoats").value,t=$("fSearch").value.trim().toLowerCase();
+  return S.filter(function(s){
+    if(c!=="all"&&s["#4"]!==c) return false;
+    if(a!=="all"&&String(s["#69"]||0)!==a) return false;
+    if(r!=="all"&&s["#5"]!==r) return false;
+    if(i!=="all"&&String(s["#21"]||0)!==i) return false;
+    if(q==="ou"){ if(s.q==="u") return false; } else if(q!=="all"&&s.q!==q) return false;
+    if((s["#87"]||0)<b) return false;
+    if(t&&((s["#14"]||"")+" "+(s["#8"]||"")+" "+(s["#13"]||"")).toLowerCase().indexOf(t)<0) return false;
+    return true; });
+}
+function pctrank(sorted,x){ var n=sorted.length; if(n<2) return 1; var lo=0,hi=n; while(lo<hi){var mid=(lo+hi)>>1; if(sorted[mid]<x) lo=mid+1; else hi=mid;} return Math.floor(lo/(n-1)*1000+1e-9)/1000; }  // Excel PERCENTRANK.INC truncates to 3 digits
+function score(sites){
+  var act=state.vars.filter(function(v){return v.include});
+  var pw={}, sw={}; state.pillars.forEach(function(p){pw[p.name]=p.weight; sw[p.name]=0;});
+  act.forEach(function(v){sw[v.pillar]+=v.weight;});
+  var tot=0; state.pillars.forEach(function(p){ if(sw[p.name]>0) tot+=p.weight; });
+  var eff=state.pillars.map(function(p){return tot>0&&sw[p.name]>0?p.weight/tot:0;});
+  state.pillars.forEach(function(p,i){ var e=$("pe"+i); if(e) e.textContent="Effective weight: "+(eff[i]*100).toFixed(1)+"%"; });
+  var sorted={};
+  act.forEach(function(v){ sorted[v.num]=sites.map(function(s){return s[v.num]}).filter(function(x){return typeof x==="number"}).sort(function(a,b){return a-b}); });
+  sites.forEach(function(s){
+    var total=0; s._p={};
+    state.pillars.forEach(function(p,pi){ var ps=0;
+      act.forEach(function(v){ if(v.pillar!==p.name||sw[p.name]<=0) return;
+        var x=s[v.num], pc=(typeof x==="number")?pctrank(sorted[v.num],x):null;
+        if(pc!==null&&v.dir==="lower") pc=1-pc; if(pc===null) pc=0;
+        ps+=(v.weight/sw[p.name])*pc; });
+      s._p[p.name]=ps; total+=eff[pi]*ps; });
+    s._score=total; });
+  var ord=sites.slice().sort(function(a,b){return b._score-a._score});
+  ord.forEach(function(s,i){ s._rank=(i>0&&s._score===ord[i-1]._score)?ord[i-1]._rank:i+1; });
+  var n=sites.length;
+  sites.forEach(function(s){ s._tier=s._rank<=Math.max(1,Math.round(n*0.05))?0:s._rank<=Math.max(2,Math.round(n*0.15))?1:s._rank<=Math.max(3,Math.round(n*0.30))?2:3; });
+  return {ord:ord,act:act};
+}
+function ramp(t){ // 0..1 -> light yellow to dark green
+  var c=[[255,255,178],[199,233,180],[127,205,187],[44,127,184],[37,52,148]], k=Math.min(3.999,t*4), i=Math.floor(k), f=k-i;
+  var r=c[i].map(function(v,j){return Math.round(v+(c[i+1][j]-v)*f)}); return "rgb("+r.join(",")+")"; }
+function colorOf(s,mode,max){
+  if(mode==="tier") return TIERS[s._tier][1];
+  if(mode==="score") return ramp(max>0?s._score/max:0);
+  if(mode==="country") return CCOL[s["#4"]]||"#555";
+  return s["#69"]===1?"#2e7d32":"#bdbdbd"; }
+function radiusOf(s,mode,maxB,maxS){
+  if(mode==="boats") return 4+10*Math.sqrt((s["#87"]||0)/(maxB||1));
+  if(mode==="score") return 4+10*(maxS>0?s._score/maxS:0);
+  return 6; }
+
+function popup(s){
+  var rows=state.pillars.map(function(p){ var v=s._p[p.name]||0;
+    return '<tr><td>'+p.name+'</td><td><span class="bar"><i style="width:'+(v*100)+'%;background:'+PCOL[p.name]+'"></i></span> '+v.toFixed(2)+'</td></tr>'; }).join("");
+  var qn={o:"Original survey coordinates",r:"Reviewed estimate (GPS file)",u:"Unverified placeholder &mdash; location uncertain"}[s.q];
+  return '<div class="pop"><h3>'+(s["#14"]||"Unnamed site")+'</h3>'+
+   '<div>'+[s["#13"],s["#8"],s["#5"],s["#4"]].filter(Boolean).join(", ")+'</div>'+
+   '<p style="margin:5px 0"><b>Rank '+s._rank+'</b> of '+_n+' &middot; score <b>'+s._score.toFixed(3)+'</b> &middot; '+TIERS[s._tier][0]+'</p>'+
+   '<table>'+rows+'</table>'+
+   '<p style="margin:5px 0 0;font-size:11px">ID '+s["#1"]+' &middot; Agents buy fish (#69): <b>'+(s["#69"]===1?"Yes":"No")+'</b> &middot; Boats: '+(s["#87"]!=null?s["#87"]:"n/a")+'<br>Coordinates: '+qn+'</p></div>'; }
+
+var _n=0, shown=[];
+function legend(mode,max){
+  var h="<b>"+{tier:"Priority tier",score:"Priority score",country:"Country",agents:"Agents buy fish (#69)"}[mode]+"</b>";
+  if(mode==="tier") TIERS.forEach(function(t){h+='<div><i style="background:'+t[1]+'"></i>'+t[0]+'</div>';});
+  else if(mode==="score") h+='<div><i style="background:'+ramp(0)+'"></i>low &nbsp;<i style="background:'+ramp(.5)+'"></i>&nbsp;<i style="background:'+ramp(1)+'"></i>high ('+max.toFixed(2)+')</div>';
+  else if(mode==="country") Object.keys(CCOL).forEach(function(k){h+='<div><i style="background:'+CCOL[k]+'"></i>'+k+'</div>';});
+  else h+='<div><i style="background:#2e7d32"></i>Yes</div><div><i style="background:#bdbdbd"></i>No</div>';
+  h+='<div><i style="background:#fff"></i>hollow ring = unverified coordinates</div>'; $("legend").innerHTML=h; }
+
+function update(){
+  var sites=filtered(); _n=sites.length; var res=score(sites); shown=res.ord;
+  var mode=$("colorBy").value, sizeMode=$("sizeBy").value;
+  var maxS=0,maxB=0; sites.forEach(function(s){ if(s._score>maxS) maxS=s._score; if((s["#87"]||0)>maxB) maxB=s["#87"]; });
+  layer.clearLayers(); markers={};
+  var pts=[];
+  sites.forEach(function(s){
+    if(typeof s["#85"]!=="number"||typeof s["#86"]!=="number") return;
+    var col=colorOf(s,mode,maxS), un=s.q==="u";
+    var m=L.circleMarker([s["#85"],s["#86"]],{radius:radiusOf(s,sizeMode,maxB,maxS),color:un?col:"#222",weight:un?2.5:1,fillColor:col,fillOpacity:un?0.08:0.85});
+    m.bindPopup(function(){return popup(s)},{maxWidth:320}); m.bindTooltip((s["#14"]||"Site")+" (rank "+s._rank+")");
+    m.addTo(layer); markers[s["#1"]]=m; pts.push([s["#85"],s["#86"]]); });
+  legend(mode,maxS);
+  // KPIs
+  $("kpiN").textContent=sites.length.toLocaleString();
+  $("kpiAgents").textContent=sites.length?Math.round(100*sites.filter(function(s){return s["#69"]===1}).length/sites.length)+"%":"0%";
+  $("kpiT1").textContent=sites.filter(function(s){return s._tier===0}).length;
+  $("kpiCrit").textContent=res.act.length;
+  // table
+  var rows=shown.slice(0,200).map(function(s){ var t=TIERS[s._tier];
+    return '<tr data-id="'+s["#1"]+'"><td>'+s._rank+'</td><td>'+(s["#14"]||"")+'<br><small>'+(s["#8"]||"")+'</small></td><td>'+(s["#4"]||"")+'</td><td>'+s._score.toFixed(3)+'</td><td><span class="tier" style="background:'+t[1]+(s._tier===2?';color:#333':'')+'">T'+(s._tier+1)+'</span></td></tr>'; }).join("");
+  document.querySelector("#rankTable tbody").innerHTML=rows;
+  $("more").textContent=shown.length>200?"Showing top 200 of "+shown.length+" sites. Use Export CSV for the full list.":(shown.length?"":"No sites match the current filters.");
+  document.querySelectorAll("#rankTable tbody tr").forEach(function(tr){ tr.onclick=function(){ var m=markers[tr.dataset.id]; if(m){ map.setView(m.getLatLng(),Math.max(map.getZoom(),11)); m.openPopup(); } }; });
+  if(window._fit!==false&&pts.length){ map.fitBounds(L.latLngBounds(pts).pad(0.1)); window._fit=false; }
+}
+
+$("csvBtn").onclick=function(){
+  var head=["Rank","Tier","Site ID","Landing site","Village","District","Region","Country","Latitude","Longitude","Coordinate quality","Agents buy fish (#69)","Boats (#87)","Score"].concat(state.pillars.map(function(p){return p.name}));
+  var qn={o:"Original",r:"Reviewed estimate",u:"Unverified placeholder"};
+  var lines=[head].concat(shown.map(function(s){ return [s._rank,TIERS[s._tier][0],s["#1"],s["#14"],s["#13"],s["#8"],s["#5"],s["#4"],s["#85"],s["#86"],qn[s.q],s["#69"]===1?"Yes":"No",s["#87"],s._score.toFixed(4)].concat(state.pillars.map(function(p){return (s._p[p.name]||0).toFixed(4)})); }));
+  var csv=lines.map(function(r){return r.map(function(v){v=(v==null?"":String(v)); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(",");}).join("\n");
+  var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download="landing_site_ranking.csv"; a.click(); };
+
+buildWeights(); buildVars(); window._fit=true; update();
+})();

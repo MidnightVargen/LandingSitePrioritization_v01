@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lake Victoria Landing Site Prioritization</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Lake Victoria Landing Site Prioritization</h1>
+    <p>Multi-criteria scoring of 1,364 landing sites (Kenya, Tanzania, Uganda) &mdash; filter, re-weight and map priorities</p>
+  </div>
+  <div class="kpis">
+    <div><span id="kpiN">0</span><small>sites shown</small></div>
+    <div><span id="kpiAgents">0%</span><small>agents buy fish (#69)</small></div>
+    <div><span id="kpiT1">0</span><small>Tier 1 sites</small></div>
+    <div><span id="kpiCrit">0</span><small>active criteria</small></div>
+  </div>
+</header>
+<main>
+  <aside id="sidebar">
+    <div class="tabs">
+      <button class="tab active" data-tab="filters">Filters</button>
+      <button class="tab" data-tab="weights">Pillar weights</button>
+      <button class="tab" data-tab="vars">Variables</button>
+    </div>
+
+    <section id="tab-filters" class="panel active">
+      <label>Country <select id="fCountry"></select></label>
+      <label>Fish factory agents buy fish (#69)
+        <select id="fAgents"><option value="all">(All)</option><option value="1">Yes</option><option value="0">No</option></select>
+      </label>
+      <label>Region / County (Admin 1) <select id="fRegion"></select></label>
+      <label>Island site (#21)
+        <select id="fIsland"><option value="all">(All)</option><option value="1">Yes</option><option value="0">No</option></select>
+      </label>
+      <label>Coordinate quality
+        <select id="fQual">
+          <option value="all">(All)</option>
+          <option value="o">Original survey coordinates</option>
+          <option value="r">Reviewed estimate (GPS file)</option>
+          <option value="u">Unverified placeholder (GPS file)</option>
+          <option value="ou">Exclude unverified</option>
+        </select>
+      </label>
+      <label>Minimum boats (#87): <b id="boatsVal">0</b>
+        <input type="range" id="fBoats" min="0" max="300" step="5" value="0">
+      </label>
+      <label>Search landing site / district
+        <input type="text" id="fSearch" placeholder="e.g. Bugoto">
+      </label>
+      <button id="resetBtn" class="btn">Reset filters</button>
+      <p class="note"><b>#69</b> flags sites where fish-factory agents buy fish &mdash; used as a proxy for meeting EU export requirements. Percentile scores are recalculated across the sites that pass the filters, as in the Excel model.</p>
+    </section>
+
+    <section id="tab-weights" class="panel">
+      <p class="note">Set the relative importance of each pillar. Weights are normalized across pillars that have at least one active variable.</p>
+      <div id="pillarList"></div>
+      <button id="resetW" class="btn">Reset to workbook defaults</button>
+    </section>
+
+    <section id="tab-vars" class="panel">
+      <p class="note">Tick the variables to include, choose the direction (higher or lower = higher priority) and the weight within its pillar.</p>
+      <div id="varList"></div>
+    </section>
+  </aside>
+
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div class="maptools">
+      <label>Colour by
+        <select id="colorBy"><option value="tier">Priority tier</option><option value="score">Priority score</option><option value="country">Country</option><option value="agents">Agents buy fish (#69)</option></select>
+      </label>
+      <label>Size by
+        <select id="sizeBy"><option value="fixed">Fixed</option><option value="boats">Boats (#87)</option><option value="score">Score</option></select>
+      </label>
+    </div>
+    <div id="legend" class="legend"></div>
+  </div>
+
+  <aside id="results">
+    <div class="rhead">
+      <h2>Ranked sites</h2>
+      <button id="csvBtn" class="btn small">Export CSV</button>
+    </div>
+    <div class="tablewrap">
+      <table id="rankTable">
+        <thead><tr><th>#</th><th>Landing site</th><th>Country</th><th>Score</th><th>Tier</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="more" class="note"></div>
+  </aside>
+</main>
+<footer>Data: Lake Victoria landing site survey 2020 with GPS coordinates. Hollow markers = unverified placeholder coordinates. Built from <i>LandingSite Prioritization &ndash; IPT format &ndash; v05</i>.</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data/data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
