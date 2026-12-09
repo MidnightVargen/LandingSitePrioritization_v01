@@ -1,7 +1,9 @@
 (function(){
 "use strict";
 var M=window.MODEL, S=window.SITES;
-var PCOL={"Economic / Commercial":"#1565C0","Infrastructure Gap":"#EF6C00","Administrative Capacity":"#6A1B9A","Health & Social":"#F9A825","Illegal Fishing":"#C62828"};
+M.pillars.forEach(function(p){ if(p.name==="Infrastructure Gap") p.name="Infrastructure (Gap)"; });
+M.vars.forEach(function(v){ if(v.pillar==="Infrastructure Gap") v.pillar="Infrastructure (Gap)"; });
+var PCOL={"Economic / Commercial":"#1565C0","Infrastructure (Gap)":"#EF6C00","Administrative Capacity":"#6A1B9A","Health & Social":"#F9A825","Illegal Fishing":"#C62828"};
 var TIERS=[["Tier 1 (Top 5%)","#1b5e20"],["Tier 2 (Top 15%)","#7cb342"],["Tier 3 (Top 30%)","#fdd835"],["Tier 4 (Standard)","#9e9e9e"]];
 var CCOL={"Kenya":"#e53935","Tanzania":"#1e88e5","Uganda":"#43a047"};
 var $=function(id){return document.getElementById(id)};
