@@ -19,6 +19,31 @@ var base={
 base["OpenStreetMap"].addTo(map); L.control.layers(base,null,{position:"topleft"}).addTo(map);
 var layer=L.layerGroup().addTo(map), markers={};
 
+// Inject "Filter tier" dropdown into the top-right map control box beside Colour by / Size by
+(function(){
+  if($("fTier")) return;
+  var sb=$("sizeBy");
+  if(!sb||!sb.parentNode||!sb.parentNode.parentNode) return;
+  var p=sb.parentNode, wrap=p.cloneNode(true), sel=wrap.querySelector("select");
+  if(!sel) return;
+  sel.id="fTier";
+  sel.innerHTML='<option value="all">(All tiers)</option>'+
+    '<option value="0">Tier 1 (Top 5%)</option>'+
+    '<option value="1">Tier 2 (Top 15%)</option>'+
+    '<option value="2">Tier 3 (Top 30%)</option>'+
+    '<option value="3">Tier 4 (Standard)</option>'+
+    '<option value="0,1">Tier 1 &amp; 2 (Top 15%)</option>'+
+    '<option value="0,1,2">Tier 1&ndash;3 (Top 30%)</option>';
+  if(p.tagName==="LABEL"){
+    wrap.innerHTML="Filter tier ";
+    wrap.appendChild(sel);
+  } else {
+    var lbl=wrap.querySelector("label");
+    if(lbl){ lbl.textContent="Filter tier"; lbl.setAttribute("for","fTier"); }
+  }
+  p.parentNode.appendChild(wrap);
+})();
+
 // ---------- controls ----------
 function fillSelect(id,vals){ $(id).innerHTML='<option value="all">(All)</option>'+vals.map(function(v){return '<option>'+v+'</option>'}).join(""); }
 fillSelect("fCountry",["Kenya","Tanzania","Uganda"]);
@@ -57,9 +82,10 @@ document.querySelectorAll(".tab").forEach(function(t){ t.onclick=function(){
   t.classList.add("active"); $("tab-"+t.dataset.tab).classList.add("active"); }; });
 ["fCountry","fAgents","fRegion","fIsland"].forEach(function(id){ $(id).onchange=function(){window._fit=true;update();}; });
 ["colorBy","sizeBy"].forEach(function(id){ $(id).onchange=update; });
+if($("fTier")) $("fTier").onchange=update;
 $("fBoats").oninput=function(){ $("boatsVal").textContent=this.value; update(); };
 $("fSearch").oninput=function(){window._fit=true;update();};
-$("resetBtn").onclick=function(){ ["fCountry","fAgents","fRegion","fIsland"].forEach(function(id){$(id).value="all"}); $("fBoats").value=0; $("boatsVal").textContent=0; $("fSearch").value=""; window._fit=true; update(); };
+$("resetBtn").onclick=function(){ ["fCountry","fAgents","fRegion","fIsland"].forEach(function(id){$(id).value="all"}); if($("fTier")) $("fTier").value="all"; $("fBoats").value=0; $("boatsVal").textContent=0; $("fSearch").value=""; window._fit=true; update(); };
 $("resetW").onclick=function(){ state=JSON.parse(JSON.stringify(DEF)); buildWeights(); buildVars(); update(); };
 
 // ---------- scoring (mirrors the Excel model) ----------
@@ -73,6 +99,10 @@ function filtered(){
     if((s["#87"]||0)<b) return false;
     if(t&&((s["#14"]||"")+" "+(s["#8"]||"")+" "+(s["#13"]||"")).toLowerCase().indexOf(t)<0) return false;
     return true; });
+}
+function tierMatch(s,tVal){
+  if(!tVal||tVal==="all") return true;
+  return tVal.split(",").indexOf(String(s._tier))>=0;
 }
 function pctrank(sorted,x){ var n=sorted.length; if(n<2) return 1; var lo=0,hi=n; while(lo<hi){var mid=(lo+hi)>>1; if(sorted[mid]<x) lo=mid+1; else hi=mid;} return Math.floor(lo/(n-1)*1000+1e-9)/1000; }  // Excel PERCENTRANK.INC truncates to 3 digits
 function score(sites){
@@ -132,12 +162,15 @@ function legend(mode,max){
   $("legend").innerHTML=h; }
 
 function update(){
-  var sites=filtered(); _n=sites.length; var res=score(sites); shown=res.ord;
+  var sites=filtered(); _n=sites.length; var res=score(sites);
+  var tVal=$("fTier")?$("fTier").value:"all";
+  var visSites=sites.filter(function(s){return tierMatch(s,tVal);});
+  shown=res.ord.filter(function(s){return tierMatch(s,tVal);});
   var mode=$("colorBy").value, sizeMode=$("sizeBy").value;
   var maxS=0,maxB=0; sites.forEach(function(s){ if(s._score>maxS) maxS=s._score; if((s["#87"]||0)>maxB) maxB=s["#87"]; });
   layer.clearLayers(); markers={};
   var pts=[];
-  sites.forEach(function(s){
+  visSites.forEach(function(s){
     if(typeof s["#85"]!=="number"||typeof s["#86"]!=="number") return;
     var col=colorOf(s,mode,maxS);
     var m=L.circleMarker([s["#85"],s["#86"]],{radius:radiusOf(s,sizeMode,maxB,maxS),color:"#222",weight:1,fillColor:col,fillOpacity:0.85});
@@ -145,9 +178,9 @@ function update(){
     m.addTo(layer); markers[s["#1"]]=m; pts.push([s["#85"],s["#86"]]); });
   legend(mode,maxS);
   // KPIs
-  $("kpiN").textContent=sites.length.toLocaleString();
-  $("kpiAgents").textContent=sites.length?Math.round(100*sites.filter(function(s){return s["#69"]===1}).length/sites.length)+"%":"0%";
-  $("kpiT1").textContent=sites.filter(function(s){return s._tier===0}).length;
+  $("kpiN").textContent=visSites.length.toLocaleString();
+  $("kpiAgents").textContent=visSites.length?Math.round(100*visSites.filter(function(s){return s["#69"]===1}).length/visSites.length)+"%":"0%";
+  $("kpiT1").textContent=visSites.filter(function(s){return s._tier===0}).length;
   $("kpiCrit").textContent=res.act.length;
   // table
   var rows=shown.slice(0,200).map(function(s){ var t=TIERS[s._tier];
