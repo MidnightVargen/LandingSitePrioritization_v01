@@ -17,7 +17,60 @@ var base={
  "Satellite":L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:18,attribution:"Tiles &copy; Esri"})
 };
 base["OpenStreetMap"].addTo(map); L.control.layers(base,null,{position:"topleft"}).addTo(map);
+L.control.scale({metric:true,imperial:false,position:"bottomright"}).addTo(map);
 var layer=L.layerGroup().addTo(map), markers={};
+
+// ---------- distance measurement tool ----------
+var measuring=false, mPts=[], mLayer=L.layerGroup().addTo(map), mHover=L.polyline([],{color:"#c62828",weight:2,dashArray:"4,4",opacity:0.75,interactive:false}).addTo(map), mBtn=null, mBox=null, mReadout=null;
+function fmtDist(m){ return m>=1000?(m/1000).toFixed(2)+" km":Math.round(m)+" m"; }
+function totalDist(pts){ var d=0; for(var i=1;i<pts.length;i++) d+=pts[i-1].distanceTo(pts[i]); return d; }
+function redrawMeasure(){
+  mLayer.clearLayers();
+  mHover.setLatLngs([]);
+  if(mPts.length>1) L.polyline(mPts,{color:"#c62828",weight:3,dashArray:"6,6",interactive:false}).addTo(mLayer);
+  mPts.forEach(function(pt){ L.circleMarker(pt,{radius:4,color:"#c62828",weight:2,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(mLayer); });
+  if(mReadout) mReadout.textContent=mPts.length?"Distance: "+fmtDist(totalDist(mPts))+" ("+mPts.length+" pt"+(mPts.length>1?"s":"")+")":"Click map or landing sites to measure";
+}
+function addMeasurePt(latlng){ mPts.push(latlng); redrawMeasure(); }
+function clearMeasure(){ mPts=[]; redrawMeasure(); }
+function setMeasuring(on){
+  measuring=on;
+  map.getContainer().style.cursor=on?"crosshair":"";
+  if(mBtn){ mBtn.style.background=on?"#e8f5e9":"#fff"; mBtn.style.color=on?"#1b5e20":"#333"; }
+  if(mBox) mBox.style.display=on?"inline-flex":"none";
+  if(!on) clearMeasure();
+}
+var MeasureCtrl=L.Control.extend({
+  options:{position:"topleft"},
+  onAdd:function(){
+    var wrap=L.DomUtil.create("div","leaflet-control");
+    wrap.style.cssText="display:flex;align-items:center;gap:6px;";
+    var bar=L.DomUtil.create("div","leaflet-bar",wrap);
+    mBtn=L.DomUtil.create("a","",bar);
+    mBtn.href="#"; mBtn.title="Measure distance (click map or landing sites)";
+    mBtn.style.cssText="width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:#333;background:#fff;";
+    mBtn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>';
+    mBox=L.DomUtil.create("div","",wrap);
+    mBox.style.cssText="display:none;align-items:center;gap:8px;background:#fff;padding:5px 10px;border-radius:4px;box-shadow:0 1px 5px rgba(0,0,0,.35);font:12px/1.3 system-ui,sans-serif;color:#222;white-space:nowrap;";
+    mReadout=L.DomUtil.create("span","",mBox);
+    mReadout.style.fontWeight="600";
+    var clr=L.DomUtil.create("a","",mBox); clr.href="#"; clr.textContent="Clear"; clr.style.color="#1565C0";
+    var ext=L.DomUtil.create("a","",mBox); ext.href="#"; ext.textContent="Exit"; ext.style.color="#c62828";
+    L.DomEvent.disableClickPropagation(wrap);
+    mBtn.onclick=function(e){ L.DomEvent.preventDefault(e); setMeasuring(!measuring); };
+    clr.onclick=function(e){ L.DomEvent.preventDefault(e); clearMeasure(); };
+    ext.onclick=function(e){ L.DomEvent.preventDefault(e); setMeasuring(false); };
+    return wrap;
+  }
+});
+map.addControl(new MeasureCtrl());
+map.on("click",function(e){ if(measuring) addMeasurePt(e.latlng); });
+map.on("mousemove",function(e){
+  if(!measuring||!mPts.length) return;
+  mHover.setLatLngs([mPts[mPts.length-1],e.latlng]);
+  if(mReadout) mReadout.textContent="Distance: "+fmtDist(totalDist(mPts.concat([e.latlng])))+" ("+mPts.length+" pt"+(mPts.length>1?"s":"")+")";
+});
+document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&measuring) setMeasuring(false); });
 
 // Inject "Filter tier" dropdown into the top-right map control box beside Colour by / Size by
 (function(){
@@ -174,7 +227,12 @@ function update(){
     if(typeof s["#85"]!=="number"||typeof s["#86"]!=="number") return;
     var col=colorOf(s,mode,maxS);
     var m=L.circleMarker([s["#85"],s["#86"]],{radius:radiusOf(s,sizeMode,maxB,maxS),color:"#222",weight:1,fillColor:col,fillOpacity:0.85});
-    m.bindPopup(function(){return popup(s)},{maxWidth:320}); m.bindTooltip((s["#14"]||"Site")+" (rank "+s._rank+")");
+    m.bindTooltip((s["#14"]||"Site")+" (rank "+s._rank+")");
+    m.on("click",function(ev){
+      L.DomEvent.stopPropagation(ev);
+      if(measuring){ addMeasurePt(m.getLatLng()); return; }
+      m.bindPopup(function(){return popup(s)},{maxWidth:320}).openPopup();
+    });
     m.addTo(layer); markers[s["#1"]]=m; pts.push([s["#85"],s["#86"]]); });
   legend(mode,maxS);
   // KPIs
@@ -187,7 +245,7 @@ function update(){
     return '<tr data-id="'+s["#1"]+'"><td>'+s._rank+'</td><td>'+(s["#14"]||"")+'<br><small>'+(s["#8"]||"")+'</small></td><td>'+(s["#4"]||"")+'</td><td>'+s._score.toFixed(3)+'</td><td><span class="tier" style="background:'+t[1]+(s._tier===2?';color:#333':'')+'">T'+(s._tier+1)+'</span></td></tr>'; }).join("");
   document.querySelector("#rankTable tbody").innerHTML=rows;
   $("more").textContent=shown.length>200?"Showing top 200 of "+shown.length+" sites. Use Export CSV for the full list.":(shown.length?"":"No sites match the current filters.");
-  document.querySelectorAll("#rankTable tbody tr").forEach(function(tr){ tr.onclick=function(){ var m=markers[tr.dataset.id]; if(m){ map.setView(m.getLatLng(),Math.max(map.getZoom(),11)); m.openPopup(); } }; });
+  document.querySelectorAll("#rankTable tbody tr").forEach(function(tr){ tr.onclick=function(){ var m=markers[tr.dataset.id]; if(m){ map.setView(m.getLatLng(),Math.max(map.getZoom(),11)); m.bindPopup(function(){return popup(shown.filter(function(x){return String(x["#1"])===tr.dataset.id})[0])},{maxWidth:320}).openPopup(); } }; });
   if(window._fit!==false&&pts.length){ map.fitBounds(L.latLngBounds(pts).pad(0.1)); window._fit=false; }
 }
 
