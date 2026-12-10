@@ -188,11 +188,12 @@ function score(sites){
   var sorted={};
   act.forEach(function(v){ sorted[v.num]=sites.map(function(s){return s[v.num]}).filter(function(x){return typeof x==="number"}).sort(function(a,b){return a-b}); });
   sites.forEach(function(s){
-    var total=0; s._p={};
+    var total=0; s._p={}; s._v={};
     state.pillars.forEach(function(p,pi){ var ps=0;
       act.forEach(function(v){ if(v.pillar!==p.name||sw[p.name]<=0) return;
         var x=s[v.num], pc=(typeof x==="number")?pctrank(sorted[v.num],x):null;
         if(pc!==null&&v.dir==="lower") pc=1-pc; if(pc===null) pc=0;
+        s._v[v.num]=pc;
         ps+=(v.weight/sw[p.name])*pc; });
       s._p[p.name]=eff[pi]>0?ps:0; total+=eff[pi]*ps; });
     s._score=total; });
@@ -217,13 +218,62 @@ function radiusOf(s,mode,maxB,maxS){
 
 function popup(s){
   var rows=state.pillars.map(function(p){ var v=s._p[p.name]||0;
-    return '<tr><td>'+p.name+'</td><td><span class="bar"><i style="width:'+(v*100)+'%;background:'+PCOL[p.name]+'"></i></span> '+v.toFixed(2)+'</td></tr>'; }).join("");
+    return '<tr class="prow-click" data-pillar="'+p.name+'" title="Click to inspect '+p.name+' indicators" style="cursor:pointer;"><td>'+p.name+' <span style="color:#666;font-size:10px">&#9656;</span></td><td><span class="bar"><i style="width:'+(v*100)+'%;background:'+PCOL[p.name]+'"></i></span> '+v.toFixed(2)+'</td></tr>'; }).join("");
   var qn={o:"Original survey coordinates",r:"Reviewed estimate (GPS file)",u:"Unverified placeholder &mdash; location uncertain"}[s.q];
-  return '<div class="pop"><h3>'+(s["#14"]||"Unnamed site")+'</h3>'+
+  return '<div class="pop" data-id="'+s["#1"]+'" style="position:relative;min-height:225px;"><h3>'+(s["#14"]||"Unnamed site")+'</h3>'+
    '<div>'+[s["#13"],s["#8"],s["#5"],s["#4"]].filter(Boolean).join(", ")+'</div>'+
    '<p style="margin:5px 0"><b>Rank '+s._rank+'</b> of '+_n+' &middot; score <b>'+s._score.toFixed(3)+'</b> &middot; '+TIERS[s._tier][0]+'</p>'+
    '<table>'+rows+'</table>'+
-   '<p style="margin:5px 0 0;font-size:11px">ID '+s["#1"]+' &middot; Agents buy fish (#69): <b>'+(s["#69"]===1?"Yes":"No")+'</b> &middot; Boats: '+(s["#87"]!=null?s["#87"]:"n/a")+'<br>Coordinates: '+qn+'</p></div>'; }
+   '<p style="margin:5px 0 0;font-size:11px">ID '+s["#1"]+' &middot; Agents buy fish (#69): <b>'+(s["#69"]===1?"Yes":"No")+'</b> &middot; Boats: '+(s["#87"]!=null?s["#87"]:"n/a")+'<br>Coordinates: '+qn+'</p>'+
+   '<div class="subpop" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:#fff;border:1px solid #ccc;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.25);z-index:10;flex-direction:column;overflow:hidden;">'+
+     '<div class="subpop-head" style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;font-weight:600;font-size:12px;">'+
+       '<span class="subpop-title"></span>'+
+       '<button type="button" class="subpop-close" title="Back to site summary" style="background:none;border:none;color:inherit;font-size:17px;line-height:1;cursor:pointer;padding:0 2px;">&times;</button>'+
+     '</div>'+
+     '<div class="subpop-body" style="padding:6px 8px;overflow-y:auto;flex:1;font-size:11px;"></div>'+
+   '</div></div>'; }
+
+map.on("popupopen",function(ev){
+  var el=ev.popup.getElement();
+  if(!el) return;
+  var pop=el.querySelector(".pop");
+  if(!pop) return;
+  var siteId=pop.getAttribute("data-id");
+  var s=S.filter(function(x){return String(x["#1"])===siteId;})[0];
+  var sub=pop.querySelector(".subpop"), titleEl=pop.querySelector(".subpop-title"), headEl=pop.querySelector(".subpop-head"), bodyEl=pop.querySelector(".subpop-body"), closeBtn=pop.querySelector(".subpop-close");
+  if(!s||!sub) return;
+  pop.querySelectorAll(".prow-click").forEach(function(tr){
+    tr.onclick=function(e){
+      L.DomEvent.stopPropagation(e);
+      var pname=tr.getAttribute("data-pillar");
+      var pscore=(s._p&&s._p[pname]!=null)?s._p[pname]:0;
+      titleEl.textContent=pname+" ("+pscore.toFixed(2)+")";
+      headEl.style.background=PCOL[pname]||"#333";
+      headEl.style.color=(pname==="Health & Social")?"#3e2f00":"#fff";
+      var vrows=state.vars.filter(function(v){return v.pillar===pname;}).map(function(v){
+        var raw=s[v.num];
+        var disp=(raw==null||raw==="")?"&mdash;":(typeof raw==="number"&&raw%1!==0?raw.toFixed(2):raw);
+        var sc=v.include&&s._v&&s._v[v.num]!=null?s._v[v.num].toFixed(2):'<span style="color:#999;font-style:italic">off</span>';
+        var dirBadge=v.dir==="lower"?'<span style="color:#b71c1c" title="Lower = higher priority">&minus;</span>':'<span style="color:#1b5e20" title="Higher = higher priority">+</span>';
+        return '<tr style="border-bottom:1px solid #eee;'+(v.include?'':'color:#888;')+'">'+
+          '<td style="padding:3px 4px;">'+v.name+' <span style="color:#777">('+v.num+')</span></td>'+
+          '<td style="padding:3px 4px;text-align:right;font-weight:600;white-space:nowrap;">'+disp+'</td>'+
+          '<td style="padding:3px 4px;text-align:right;white-space:nowrap;">'+dirBadge+' '+sc+'</td>'+
+        '</tr>';
+      }).join("");
+      bodyEl.innerHTML='<table style="width:100%;border-collapse:collapse;">'+
+        '<thead><tr style="border-bottom:1px solid #ccc;color:#555;font-size:10px;"><th style="text-align:left;padding:2px 4px;">Indicator</th><th style="text-align:right;padding:2px 4px;">Value</th><th style="text-align:right;padding:2px 4px;">Score</th></tr></thead>'+
+        '<tbody>'+vrows+'</tbody></table>';
+      sub.style.display="flex";
+    };
+  });
+  if(closeBtn){
+    closeBtn.onclick=function(e){
+      L.DomEvent.stopPropagation(e);
+      sub.style.display="none";
+    };
+  }
+});
 
 var _n=0, shown=[];
 function legend(mode,max){
@@ -251,7 +301,7 @@ function update(){
     m.on("click",function(ev){
       L.DomEvent.stopPropagation(ev);
       if(measuring){ addMeasurePt(m.getLatLng()); return; }
-      m.bindPopup(function(){return popup(s)},{maxWidth:320}).openPopup();
+      m.bindPopup(function(){return popup(s)},{maxWidth:360}).openPopup();
     });
     m.addTo(layer); markers[s["#1"]]=m; pts.push([s["#85"],s["#86"]]); });
   legend(mode,maxS);
@@ -265,7 +315,7 @@ function update(){
     return '<tr data-id="'+s["#1"]+'"><td>'+s._rank+'</td><td>'+(s["#14"]||"")+'<br><small>'+(s["#8"]||"")+'</small></td><td>'+(s["#4"]||"")+'</td><td>'+s._score.toFixed(3)+'</td><td><span class="tier" style="background:'+t[1]+(s._tier===2?';color:#333':'')+'">T'+(s._tier+1)+'</span></td></tr>'; }).join("");
   document.querySelector("#rankTable tbody").innerHTML=rows;
   $("more").textContent=shown.length>200?"Showing top 200 of "+shown.length+" sites. Use Export CSV for the full list.":(shown.length?"":"No sites match the current filters.");
-  document.querySelectorAll("#rankTable tbody tr").forEach(function(tr){ tr.onclick=function(){ var m=markers[tr.dataset.id]; if(m){ map.setView(m.getLatLng(),Math.max(map.getZoom(),11)); m.bindPopup(function(){return popup(shown.filter(function(x){return String(x["#1"])===tr.dataset.id})[0])},{maxWidth:320}).openPopup(); } }; });
+  document.querySelectorAll("#rankTable tbody tr").forEach(function(tr){ tr.onclick=function(){ var m=markers[tr.dataset.id]; if(m){ map.setView(m.getLatLng(),Math.max(map.getZoom(),11)); m.bindPopup(function(){return popup(shown.filter(function(x){return String(x["#1"])===tr.dataset.id})[0])},{maxWidth:360}).openPopup(); } }; });
   if(window._fit!==false&&pts.length){ map.fitBounds(L.latLngBounds(pts).pad(0.1)); window._fit=false; }
 }
 
