@@ -139,13 +139,23 @@ function buildVars(){
   ensureVarCtrls();
   var h="";
   state.pillars.forEach(function(p){
-    h+='<div class="vgroup" style="background:'+PCOL[p.name]+';'+(p.name==="Health & Social"?'color:#3e2f00':'')+'">'+p.name+'</div>';
+    var isYel=(p.name==="Health & Social");
+    var btnCss="padding:2px 6px;font:600 10px/1.2 system-ui,sans-serif;border-radius:3px;cursor:pointer;color:inherit;"+
+      (isYel?"background:rgba(0,0,0,0.1);border:1px solid rgba(62,47,0,0.35);":"background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.45);");
+    h+='<div class="vgroup" style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:'+PCOL[p.name]+';'+(isYel?'color:#3e2f00;':'')+'">'+
+      '<span>'+p.name+'</span>'+
+      '<span style="display:inline-flex;gap:4px;flex-shrink:0;">'+
+        '<button type="button" class="vp-clear" data-pillar="'+p.name+'" title="Clear all variables under '+p.name+'" style="'+btnCss+'">Clear</button>'+
+        '<button type="button" class="vp-reset" data-pillar="'+p.name+'" title="Reset variables under '+p.name+' to defaults" style="'+btnCss+'">Reset</button>'+
+      '</span></div>';
     state.vars.forEach(function(v,i){ if(v.pillar!==p.name) return;
       h+='<div class="vrow'+(v.include?'':' off')+'"><input type="checkbox" data-i="'+i+'" class="vinc"'+(v.include?' checked':'')+'><span title="'+v.num+'">'+v.name+' ('+v.num+')</span>'+
       '<select data-i="'+i+'" class="vdir"><option value="higher" style="background:#e8f5e9;color:#1b5e20"'+(v.dir==="higher"?' selected':'')+'>Higher +</option><option value="lower" style="background:#ffebee;color:#b71c1c"'+(v.dir==="lower"?' selected':'')+'>Lower &minus;</option></select>'+
       '<input type="number" min="0" step="0.25" value="'+v.weight+'" data-i="'+i+'" class="vw"></div>'; });
   });
   $("varList").innerHTML=h;
+  document.querySelectorAll(".vp-clear").forEach(function(b){b.onclick=function(){var p=b.dataset.pillar;state.vars.forEach(function(v){if(v.pillar===p)v.include=false;});buildVars();update();};});
+  document.querySelectorAll(".vp-reset").forEach(function(b){b.onclick=function(){var p=b.dataset.pillar;state.vars.forEach(function(v,idx){if(v.pillar===p)state.vars[idx]=JSON.parse(JSON.stringify(DEF.vars[idx]));});buildVars();update();};});
   document.querySelectorAll(".vinc").forEach(function(e){e.onchange=function(){state.vars[+e.dataset.i].include=e.checked;e.parentNode.classList.toggle("off",!e.checked);update();}});
   document.querySelectorAll(".vdir").forEach(function(e){styleDir(e);e.onchange=function(){state.vars[+e.dataset.i].dir=e.value;styleDir(e);update();};});
   document.querySelectorAll(".vw").forEach(function(e){e.oninput=function(){state.vars[+e.dataset.i].weight=Math.max(0,+e.value||0);update();}});
