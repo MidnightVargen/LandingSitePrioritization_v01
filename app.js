@@ -174,7 +174,7 @@ function score(sites){
         var x=s[v.num], pc=(typeof x==="number")?pctrank(sorted[v.num],x):null;
         if(pc!==null&&v.dir==="lower") pc=1-pc; if(pc===null) pc=0;
         ps+=(v.weight/sw[p.name])*pc; });
-      s._p[p.name]=ps; total+=eff[pi]*ps; });
+      s._p[p.name]=eff[pi]>0?ps:0; total+=eff[pi]*ps; });
     s._score=total; });
   var ord=sites.slice().sort(function(a,b){return b._score-a._score});
   ord.forEach(function(s,i){ s._rank=(i>0&&s._score===ord[i-1]._score)?ord[i-1]._rank:i+1; });
