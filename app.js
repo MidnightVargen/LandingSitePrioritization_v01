@@ -110,6 +110,25 @@ function styleDir(el){
   el.style.setProperty("border-color",hi?"#a5d6a7":"#ef9a9a","important");
 }
 
+function ensureVarCtrls(){
+  if($("varCtrlBar")) return;
+  var vl=$("varList");
+  if(!vl||!vl.parentNode) return;
+  var bar=document.createElement("div");
+  bar.id="varCtrlBar";
+  bar.style.cssText="display:flex;gap:8px;margin:8px 0 10px;";
+  var clr=document.createElement("button");
+  clr.type="button"; clr.id="clearVarsBtn"; clr.textContent="Clear all";
+  clr.style.cssText="flex:1;padding:6px 10px;border:1px solid #ccc;border-radius:4px;background:#f5f5f5;color:#222;font:600 12px/1.2 system-ui,sans-serif;cursor:pointer;";
+  var rst=document.createElement("button");
+  rst.type="button"; rst.id="resetVarsBtn"; rst.textContent="Reset to defaults";
+  rst.style.cssText="flex:1;padding:6px 10px;border:1px solid #2e7d32;border-radius:4px;background:#2e7d32;color:#fff;font:600 12px/1.2 system-ui,sans-serif;cursor:pointer;";
+  clr.onclick=function(){ state.vars.forEach(function(v){v.include=false;}); buildVars(); update(); };
+  rst.onclick=function(){ state.vars=JSON.parse(JSON.stringify(DEF.vars)); buildVars(); update(); };
+  bar.appendChild(clr); bar.appendChild(rst);
+  vl.parentNode.insertBefore(bar,vl);
+}
+
 function buildWeights(){
   $("pillarList").innerHTML=state.pillars.map(function(p,i){
     return '<div class="prow" style="border-color:'+PCOL[p.name]+'"><div class="ph"><span>'+p.name+'</span><span id="pw'+i+'">'+p.weight.toFixed(2)+'</span></div>'+
@@ -117,6 +136,7 @@ function buildWeights(){
   document.querySelectorAll(".pslider").forEach(function(el){ el.oninput=function(){ state.pillars[+el.dataset.i].weight=+el.value; $("pw"+el.dataset.i).textContent=(+el.value).toFixed(2); update(); }; });
 }
 function buildVars(){
+  ensureVarCtrls();
   var h="";
   state.pillars.forEach(function(p){
     h+='<div class="vgroup" style="background:'+PCOL[p.name]+';'+(p.name==="Health & Social"?'color:#3e2f00':'')+'">'+p.name+'</div>';
