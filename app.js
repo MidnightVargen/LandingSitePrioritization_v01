@@ -159,7 +159,7 @@ if($("fTier")) $("fTier").onchange=update;
 $("fBoats").oninput=function(){ $("boatsVal").textContent=this.value; update(); };
 $("fSearch").oninput=function(){window._fit=true;update();};
 $("resetBtn").onclick=function(){ ["fCountry","fAgents","fRegion","fIsland"].forEach(function(id){$(id).value="all"}); if($("fTier")) $("fTier").value="all"; $("fBoats").value=0; $("boatsVal").textContent=0; $("fSearch").value=""; window._fit=true; update(); };
-$("resetW").onclick=function(){ state=JSON.parse(JSON.stringify(DEF)); buildWeights(); buildVars(); update(); };
+$("resetW").onclick=function(){ state.pillars=JSON.parse(JSON.stringify(DEF.pillars)); buildWeights(); update(); };
 
 // ---------- scoring (mirrors the Excel model) ----------
 function filtered(){
