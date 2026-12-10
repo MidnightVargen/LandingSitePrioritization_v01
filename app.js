@@ -210,7 +210,10 @@ function score(sites){
   var ord=sites.slice().sort(function(a,b){return b._score-a._score});
   ord.forEach(function(s,i){ s._rank=(i>0&&s._score===ord[i-1]._score)?ord[i-1]._rank:i+1; });
   var n=sites.length;
-  sites.forEach(function(s){ s._tier=s._rank<=Math.max(1,Math.round(n*0.05))?0:s._rank<=Math.max(2,Math.round(n*0.15))?1:s._rank<=Math.max(3,Math.round(n*0.30))?2:3; });
+  sites.forEach(function(s){
+    if(!(s._score>0)){ s._tier=3; return; }
+    s._tier=s._rank<=Math.max(1,Math.round(n*0.05))?0:s._rank<=Math.max(2,Math.round(n*0.15))?1:s._rank<=Math.max(3,Math.round(n*0.30))?2:3;
+  });
   return {ord:ord,act:act};
 }
 function ramp(t){ // 0..1 -> light yellow to dark green
