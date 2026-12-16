@@ -212,8 +212,7 @@ document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&measuring)
 // ---------- controls ----------
 function fillSelect(id,vals){ $(id).innerHTML='<option value="all">(All)</option>'+vals.map(function(v){return '<option>'+v+'</option>'}).join(""); }
 fillSelect("fCountry",["Kenya","Tanzania","Uganda"]);
-var regions=[]; S.forEach(function(s){ if(s["#5"]&&regions.indexOf(s["#5"])<0) regions.push(s["#5"]); }); regions.sort();
-fillSelect("fRegion",regions);
+
 
 function styleDir(el){
   var hi=el.value==="higher";
@@ -275,24 +274,26 @@ function buildVars(){
 document.querySelectorAll(".tab").forEach(function(t){ t.onclick=function(){
   document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("active")}); document.querySelectorAll(".panel").forEach(function(x){x.classList.remove("active")});
   t.classList.add("active"); $("tab-"+t.dataset.tab).classList.add("active"); }; });
-["fCountry","fAgents","fRegion","fIsland"].forEach(function(id){ $(id).onchange=function(){window._fit=true;update();}; });
+["fCountry","fAgents"].forEach(function(id){ $(id).onchange=function(){window._fit=true;update();}; });
+if($("toggleSites")){
+  $("toggleSites").onchange=function(){
+    if($("sitesFilterWrap")) $("sitesFilterWrap").style.display=this.checked?"block":"none";
+    update();
+  };
+}
 ["colorBy","sizeBy"].forEach(function(id){ $(id).onchange=update; });
 if($("fTier")) $("fTier").onchange=update;
 $("fBoats").oninput=function(){ $("boatsVal").textContent=this.value; update(); };
-$("fSearch").oninput=function(){window._fit=true;update();};
-$("resetBtn").onclick=function(){ ["fCountry","fAgents","fRegion","fIsland"].forEach(function(id){$(id).value="all"}); if($("fTier")) $("fTier").value="all"; $("fBoats").value=0; $("boatsVal").textContent=0; $("fSearch").value=""; if($("toggleFBA")){ $("toggleFBA").checked=false; $("fbaCountryWrap").style.display="none"; setAllFBACountriesOn(); updateFBA(); } window._fit=true; update(); };
+$("resetBtn").onclick=function(){ ["fCountry","fAgents"].forEach(function(id){$(id).value="all"}); if($("fTier")) $("fTier").value="all"; $("fBoats").value=0; $("boatsVal").textContent=0; if($("toggleSites")){ $("toggleSites").checked=true; if($("sitesFilterWrap")) $("sitesFilterWrap").style.display="block"; } if($("toggleFBA")){ $("toggleFBA").checked=false; $("fbaCountryWrap").style.display="none"; setAllFBACountriesOn(); updateFBA(); } window._fit=true; update(); };
 $("resetW").onclick=function(){ state.pillars=JSON.parse(JSON.stringify(DEF.pillars)); buildWeights(); update(); };
 
 // ---------- scoring (mirrors the Excel model) ----------
 function filtered(){
-  var c=$("fCountry").value,a=$("fAgents").value,r=$("fRegion").value,i=$("fIsland").value,b=+$("fBoats").value,t=$("fSearch").value.trim().toLowerCase();
+  var c=$("fCountry").value,a=$("fAgents").value,b=+$("fBoats").value;
   return S.filter(function(s){
     if(c!=="all"&&s["#4"]!==c) return false;
     if(a!=="all"&&String(s["#69"]||0)!==a) return false;
-    if(r!=="all"&&s["#5"]!==r) return false;
-    if(i!=="all"&&String(s["#21"]||0)!==i) return false;
     if((s["#87"]||0)<b) return false;
-    if(t&&((s["#14"]||"")+" "+(s["#8"]||"")+" "+(s["#13"]||"")).toLowerCase().indexOf(t)<0) return false;
     return true; });
 }
 function tierMatch(s,tVal){
@@ -403,12 +404,20 @@ map.on("popupopen",function(ev){
 var _n=0, shown=[];
 function legend(mode,max){
   _lastLegend={mode:mode,max:max};
-  var h="<b>"+{tier:"Priority tier",score:"Priority score",country:"Country",agents:"Agents buy fish (#69)"}[mode]+"</b>";
-  if(mode==="tier") TIERS.forEach(function(t){h+='<div><i style="background:'+t[1]+'"></i>'+t[0]+'</div>';});
-  else if(mode==="score") h+='<div><i style="background:'+ramp(0)+'"></i>low &nbsp;<i style="background:'+ramp(.5)+'"></i>&nbsp;<i style="background:'+ramp(1)+'"></i>high ('+max.toFixed(2)+')</div>';
-  else if(mode==="country") Object.keys(CCOL).forEach(function(k){h+='<div><i style="background:'+CCOL[k]+'"></i>'+k+'</div>';});
-  else h+='<div><i style="background:#2e7d32"></i>Yes</div><div><i style="background:#bdbdbd"></i>No</div>';
-  if($("toggleFBA")&&$("toggleFBA").checked){ h+='<div class="leg-sep"><img src="assets/fba-icon.png" class="fba-leg-img" alt="" aria-hidden="true">Fish Breeding Area ('+_fbaShownCount+')</div>'; }
+  var sitesOn=!$("toggleSites")||$("toggleSites").checked;
+  var fbaOn=$("toggleFBA")&&$("toggleFBA").checked;
+  var h="";
+  if(sitesOn){
+    h+="<b>"+{tier:"Priority tier",score:"Priority score",country:"Country",agents:"Agents buy fish (#69)"}[mode]+"</b>";
+    if(mode==="tier") TIERS.forEach(function(t){h+='<div><i style="background:'+t[1]+'"></i>'+t[0]+'</div>';});
+    else if(mode==="score") h+='<div><i style="background:'+ramp(0)+'"></i>low &nbsp;<i style="background:'+ramp(.5)+'"></i>&nbsp;<i style="background:'+ramp(1)+'"></i>high ('+max.toFixed(2)+')</div>';
+    else if(mode==="country") Object.keys(CCOL).forEach(function(k){h+='<div><i style="background:'+CCOL[k]+'"></i>'+k+'</div>';});
+    else h+='<div><i style="background:#2e7d32"></i>Yes</div><div><i style="background:#bdbdbd"></i>No</div>';
+  }
+  if(fbaOn){
+    h+='<div'+(sitesOn?' class="leg-sep"':'')+'><img src="assets/fba-icon.png" class="fba-leg-img" alt="" aria-hidden="true">Fish Breeding Area ('+_fbaShownCount+')</div>';
+  }
+  $("legend").style.display=h?"":"none";
   $("legend").innerHTML=h; }
 
 function update(){
@@ -420,17 +429,20 @@ function update(){
   var maxS=0,maxB=0; sites.forEach(function(s){ if(s._score>maxS) maxS=s._score; if((s["#87"]||0)>maxB) maxB=s["#87"]; });
   layer.clearLayers(); markers={};
   var pts=[];
-  visSites.forEach(function(s){
-    if(typeof s["#85"]!=="number"||typeof s["#86"]!=="number") return;
-    var col=colorOf(s,mode,maxS);
-    var m=L.circleMarker([s["#85"],s["#86"]],{radius:radiusOf(s,sizeMode,maxB,maxS),color:"#222",weight:1,fillColor:col,fillOpacity:0.85});
-    m.bindTooltip((s["#14"]||"Site")+" (rank "+s._rank+")");
-    m.on("click",function(ev){
-      L.DomEvent.stopPropagation(ev);
-      if(measuring){ addMeasurePt(m.getLatLng()); return; }
-      m.bindPopup(function(){return popup(s)},{maxWidth:360}).openPopup();
-    });
-    m.addTo(layer); markers[s["#1"]]=m; pts.push([s["#85"],s["#86"]]); });
+  var sitesOn=!$("toggleSites")||$("toggleSites").checked;
+  if(sitesOn){
+    visSites.forEach(function(s){
+      if(typeof s["#85"]!=="number"||typeof s["#86"]!=="number") return;
+      var col=colorOf(s,mode,maxS);
+      var m=L.circleMarker([s["#85"],s["#86"]],{radius:radiusOf(s,sizeMode,maxB,maxS),color:"#222",weight:1,fillColor:col,fillOpacity:0.85});
+      m.bindTooltip((s["#14"]||"Site")+" (rank "+s._rank+")");
+      m.on("click",function(ev){
+        L.DomEvent.stopPropagation(ev);
+        if(measuring){ addMeasurePt(m.getLatLng()); return; }
+        m.bindPopup(function(){return popup(s)},{maxWidth:360}).openPopup();
+      });
+      m.addTo(layer); markers[s["#1"]]=m; pts.push([s["#85"],s["#86"]]); });
+  }
   legend(mode,maxS);
   // KPIs
   $("kpiN").textContent=visSites.length.toLocaleString();

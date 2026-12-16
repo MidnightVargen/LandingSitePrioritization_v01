@@ -30,11 +30,29 @@
     </div>
 
     <section id="tab-filters" class="panel active">
-      <div class="layers-box">
+      <div class="layers-box sites-box">
+        <div class="layers-title sites-title">Landing Sites</div>
+        <label class="layer-toggle">
+          <input type="checkbox" id="toggleSites" checked>
+          <img src="assets/landing-site-icon.png" class="layer-icon" alt="" aria-hidden="true">
+          <span>Landing Sites (Map Data)</span>
+        </label>
+        <div id="sitesFilterWrap" class="sites-filters">
+          <label>Country <select id="fCountry"></select></label>
+          <label>Meets EU export requirements<br>(Fish factory agents buy fish (#69))
+            <select id="fAgents"><option value="all">(All)</option><option value="1">Yes</option><option value="0">No</option></select>
+          </label>
+          <label class="last-field">Minimum boats (#87): <b id="boatsVal">0</b>
+            <input type="range" id="fBoats" min="0" max="300" step="5" value="0">
+          </label>
+        </div>
+      </div>
+
+      <div class="layers-box fba-box">
         <div class="layers-title">Map Overlays</div>
         <label class="layer-toggle">
           <input type="checkbox" id="toggleFBA">
-          <img src="assets/fba-icon.png" class="fba-swatch-img" alt="" aria-hidden="true">
+          <img src="assets/fba-icon.png" class="layer-icon" alt="" aria-hidden="true">
           <span>Fish Breeding Areas (FBAs)</span>
         </label>
         <div id="fbaCountryWrap" class="fba-countries" style="display:none">
@@ -42,21 +60,6 @@
           <div id="fbaCount" class="fba-count"></div>
         </div>
       </div>
-
-      <label>Country <select id="fCountry"></select></label>
-      <label>Meets EU export requirements<br>(Fish factory agents buy fish (#69))
-        <select id="fAgents"><option value="all">(All)</option><option value="1">Yes</option><option value="0">No</option></select>
-      </label>
-      <label>Region / County (Admin 1) <select id="fRegion"></select></label>
-      <label>Island site (#21)
-        <select id="fIsland"><option value="all">(All)</option><option value="1">Yes</option><option value="0">No</option></select>
-      </label>
-      <label>Minimum boats (#87): <b id="boatsVal">0</b>
-        <input type="range" id="fBoats" min="0" max="300" step="5" value="0">
-      </label>
-      <label>Search landing site / district
-        <input type="text" id="fSearch" placeholder="e.g. Bugoto">
-      </label>
 
       <button id="resetBtn" class="btn">Reset filters</button>
       <p class="note"><b>#69</b> flags sites where fish-factory agents buy fish &mdash; used as a proxy for meeting EU export requirements. Percentile scores are recalculated across the sites that pass the filters, as in the Excel model.</p>

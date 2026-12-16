@@ -4,7 +4,7 @@ Interactive web map for exploring and ranking 1,364 Lake Victoria landing sites 
 
 ## Features
 - Map of all landing sites (Leaflet; Light, Streets and Satellite basemaps), coloured by priority tier, score, country or #69, and sized by boats or score
-- Filters & Layers: Country, Fish Factory Agents Buy Fish (#69, proxy for EU export requirements), Region, Island, minimum boats, text search, plus an optional **Fish Breeding Areas** overlay (164 mapped points from `FBA_Points_2025_09_05`) with per-country filtering and popups showing area name, Country, Admin 1, and Admin 2
+- Filters & Layers: Toggleable **Landing Sites** layer grouped with Country, Fish Factory Agents Buy Fish (#69, proxy for EU export requirements), and minimum boats filters, plus a toggleable **Fish Breeding Areas** overlay (164 mapped points from `FBA_Points_2025_09_05`) with per-country toggle buttons and popups showing area name, Country, Admin 1, and Admin 2
 - Live re-weighting of the five pillars and all 48 variables (include, direction, weight)
 - Ranked table, click to zoom, popups with pillar sub-scores, CSV export
 
