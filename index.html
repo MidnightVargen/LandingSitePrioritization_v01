@@ -30,6 +30,19 @@
     </div>
 
     <section id="tab-filters" class="panel active">
+      <div class="layers-box">
+        <div class="layers-title">Map Overlays</div>
+        <label class="layer-toggle">
+          <input type="checkbox" id="toggleFBA">
+          <img src="assets/fba-icon.png" class="fba-swatch-img" alt="" aria-hidden="true">
+          <span>Fish Breeding Areas (FBAs)</span>
+        </label>
+        <div id="fbaCountryWrap" class="fba-countries" style="display:none">
+          <div id="fbaCountryBtns" class="fba-cbtns" role="group" aria-label="Fish Breeding Areas countries"></div>
+          <div id="fbaCount" class="fba-count"></div>
+        </div>
+      </div>
+
       <label>Country <select id="fCountry"></select></label>
       <label>Meets EU export requirements<br>(Fish factory agents buy fish (#69))
         <select id="fAgents"><option value="all">(All)</option><option value="1">Yes</option><option value="0">No</option></select>
@@ -44,25 +57,6 @@
       <label>Search landing site / district
         <input type="text" id="fSearch" placeholder="e.g. Bugoto">
       </label>
-
-      <div class="layers-box">
-        <div class="layers-title">Map Layers</div>
-        <label class="layer-toggle">
-          <input type="checkbox" id="toggleFBA">
-          <span class="fba-swatch" aria-hidden="true"></span>
-          <span>Fish Breeding Areas</span>
-        </label>
-        <div id="fbaCountryWrap" class="fba-countries" style="display:none">
-          <div class="fba-chdr">
-            <span>Show for countries:</span>
-            <span class="fba-clinks">
-              <a href="#" id="fbaAll">All</a> &middot; <a href="#" id="fbaNone">None</a>
-            </span>
-          </div>
-          <div id="fbaCountryList" class="fba-clist"></div>
-          <div id="fbaCount" class="fba-count"></div>
-        </div>
-      </div>
 
       <button id="resetBtn" class="btn">Reset filters</button>
       <p class="note"><b>#69</b> flags sites where fish-factory agents buy fish &mdash; used as a proxy for meeting EU export requirements. Percentile scores are recalculated across the sites that pass the filters, as in the Excel model.</p>

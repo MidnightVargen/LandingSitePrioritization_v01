@@ -25,9 +25,10 @@ var FBA = window.FBA_POINTS || [];
 var fbaLayer = L.layerGroup().addTo(map);
 var fbaIcon = L.divIcon({
   className: "fba-marker-icon",
-  iconSize: [14, 14],
-  iconAnchor: [7, 7],
-  html: '<svg width="14" height="14" viewBox="0 0 14 14"><polygon points="7,1 13,7 7,13 1,7" fill="#00838f" stroke="#ffffff" stroke-width="1.6"/></svg>'
+  iconSize: [24, 24],
+  iconAnchor: [12, 12],
+  popupAnchor: [0, -12],
+  html: '<img src="assets/fba-icon.png" width="24" height="24" alt="Fish Breeding Area">'
 });
 var _fbaShownCount = 0;
 var _lastLegend = null;
@@ -54,34 +55,49 @@ function fbaPopup(f) {
   '</div>';
 }
 
+function setAllFBACountriesOn() {
+  document.querySelectorAll(".fba-cbtn").forEach(function(btn) {
+    btn.classList.add("active");
+    btn.setAttribute("aria-pressed", "true");
+    var chk = btn.querySelector(".fba-chk");
+    if (chk) chk.textContent = "✓";
+  });
+}
+
 function initFBAControls() {
-  var listEl = $("fbaCountryList");
-  if (!listEl) return;
+  var btnsEl = $("fbaCountryBtns");
+  if (!btnsEl) return;
   var counts = {};
   FBA.forEach(function(f) { counts[f.country] = (counts[f.country] || 0) + 1; });
   var countries = Object.keys(counts).sort();
-  listEl.innerHTML = countries.map(function(c) {
-    return '<label><input type="checkbox" class="fba-cbox" value="' + escHtml(c) + '" checked> ' +
-      escHtml(c) + ' <small style="color:#5a6b68">(' + counts[c] + ')</small></label>';
+  btnsEl.innerHTML = countries.map(function(c) {
+    return '<button type="button" class="fba-cbtn active" data-country="' + escHtml(c) + '" aria-pressed="true">' +
+      '<span class="fba-chk" aria-hidden="true">✓</span>' +
+      '<span>' + escHtml(c) + '</span>' +
+      '<span class="fba-cnt">(' + counts[c] + ')</span>' +
+    '</button>';
   }).join("");
 
   $("toggleFBA").onchange = function() {
-    $("fbaCountryWrap").style.display = this.checked ? "block" : "none";
+    if (this.checked) {
+      setAllFBACountriesOn();
+      $("fbaCountryWrap").style.display = "block";
+    } else {
+      $("fbaCountryWrap").style.display = "none";
+    }
     updateFBA();
   };
-  listEl.querySelectorAll(".fba-cbox").forEach(function(cb) {
-    cb.onchange = updateFBA;
+
+  btnsEl.querySelectorAll(".fba-cbtn").forEach(function(btn) {
+    btn.onclick = function() {
+      var next = !btn.classList.contains("active");
+      btn.classList.toggle("active", next);
+      btn.setAttribute("aria-pressed", next ? "true" : "false");
+      var chk = btn.querySelector(".fba-chk");
+      if (chk) chk.textContent = next ? "✓" : "";
+      updateFBA();
+    };
   });
-  $("fbaAll").onclick = function(e) {
-    e.preventDefault();
-    listEl.querySelectorAll(".fba-cbox").forEach(function(cb) { cb.checked = true; });
-    updateFBA();
-  };
-  $("fbaNone").onclick = function(e) {
-    e.preventDefault();
-    listEl.querySelectorAll(".fba-cbox").forEach(function(cb) { cb.checked = false; });
-    updateFBA();
-  };
 }
 
 function updateFBA() {
@@ -94,8 +110,8 @@ function updateFBA() {
     return;
   }
   var sel = {};
-  document.querySelectorAll(".fba-cbox").forEach(function(cb) {
-    if (cb.checked) sel[cb.value] = true;
+  document.querySelectorAll(".fba-cbtn.active").forEach(function(btn) {
+    sel[btn.dataset.country] = true;
   });
   FBA.forEach(function(f) {
     if (!sel[f.country]) return;
@@ -264,7 +280,7 @@ document.querySelectorAll(".tab").forEach(function(t){ t.onclick=function(){
 if($("fTier")) $("fTier").onchange=update;
 $("fBoats").oninput=function(){ $("boatsVal").textContent=this.value; update(); };
 $("fSearch").oninput=function(){window._fit=true;update();};
-$("resetBtn").onclick=function(){ ["fCountry","fAgents","fRegion","fIsland"].forEach(function(id){$(id).value="all"}); if($("fTier")) $("fTier").value="all"; $("fBoats").value=0; $("boatsVal").textContent=0; $("fSearch").value=""; if($("toggleFBA")){ $("toggleFBA").checked=false; $("fbaCountryWrap").style.display="none"; document.querySelectorAll(".fba-cbox").forEach(function(cb){cb.checked=true;}); updateFBA(); } window._fit=true; update(); };
+$("resetBtn").onclick=function(){ ["fCountry","fAgents","fRegion","fIsland"].forEach(function(id){$(id).value="all"}); if($("fTier")) $("fTier").value="all"; $("fBoats").value=0; $("boatsVal").textContent=0; $("fSearch").value=""; if($("toggleFBA")){ $("toggleFBA").checked=false; $("fbaCountryWrap").style.display="none"; setAllFBACountriesOn(); updateFBA(); } window._fit=true; update(); };
 $("resetW").onclick=function(){ state.pillars=JSON.parse(JSON.stringify(DEF.pillars)); buildWeights(); update(); };
 
 // ---------- scoring (mirrors the Excel model) ----------
@@ -392,7 +408,7 @@ function legend(mode,max){
   else if(mode==="score") h+='<div><i style="background:'+ramp(0)+'"></i>low &nbsp;<i style="background:'+ramp(.5)+'"></i>&nbsp;<i style="background:'+ramp(1)+'"></i>high ('+max.toFixed(2)+')</div>';
   else if(mode==="country") Object.keys(CCOL).forEach(function(k){h+='<div><i style="background:'+CCOL[k]+'"></i>'+k+'</div>';});
   else h+='<div><i style="background:#2e7d32"></i>Yes</div><div><i style="background:#bdbdbd"></i>No</div>';
-  if($("toggleFBA")&&$("toggleFBA").checked){ h+='<div class="leg-sep"><i class="fba-leg"></i>Fish Breeding Area ('+_fbaShownCount+')</div>'; }
+  if($("toggleFBA")&&$("toggleFBA").checked){ h+='<div class="leg-sep"><img src="assets/fba-icon.png" class="fba-leg-img" alt="" aria-hidden="true">Fish Breeding Area ('+_fbaShownCount+')</div>'; }
   $("legend").innerHTML=h; }
 
 function update(){
