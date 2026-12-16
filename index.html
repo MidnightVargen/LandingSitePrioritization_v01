@@ -24,12 +24,29 @@
 <main>
   <aside id="sidebar">
     <div class="tabs">
-      <button class="tab active" data-tab="filters">Filters</button>
+      <button class="tab active" data-tab="filters">Filters &amp; Layers</button>
       <button class="tab" data-tab="weights">Pillar weights</button>
       <button class="tab" data-tab="vars">Variables</button>
     </div>
 
     <section id="tab-filters" class="panel active">
+      <div class="layer-box">
+        <div class="layer-head">Map Overlays</div>
+        <label class="chk-label">
+          <input type="checkbox" id="layerFBA">
+          <span class="fba-swatch" aria-hidden="true"></span>
+          <span>Fish Breeding Areas (FBAs) <small id="fbaCountBadge"></small></span>
+        </label>
+        <div id="fbaSubOpts" class="sub-opts" style="display:none">
+          <div class="sub-title">Show FBAs for countries:</div>
+          <div class="country-chks">
+            <label class="chk-inline"><input type="checkbox" class="fba-country" value="Kenya" checked> Kenya</label>
+            <label class="chk-inline"><input type="checkbox" class="fba-country" value="Tanzania" checked> Tanzania</label>
+            <label class="chk-inline"><input type="checkbox" class="fba-country" value="Uganda" checked> Uganda</label>
+          </div>
+        </div>
+      </div>
+
       <label>Country <select id="fCountry"></select></label>
       <label>Meets EU export requirements<br>(Fish factory agents buy fish (#69))
         <select id="fAgents"><option value="all">(All)</option><option value="1">Yes</option><option value="0">No</option></select>
@@ -37,7 +54,6 @@
       <label>Region / County (Admin 1) <select id="fRegion"></select></label>
       <label>Island site (#21)
         <select id="fIsland"><option value="all">(All)</option><option value="1">Yes</option><option value="0">No</option></select>
-      </label>
       </label>
       <label>Minimum boats (#87): <b id="boatsVal">0</b>
         <input type="range" id="fBoats" min="0" max="300" step="5" value="0">
@@ -88,9 +104,10 @@
     <div id="more" class="note"></div>
   </aside>
 </main>
-<footer>Data: Lake Victoria landing site survey 2020 with GPS coordinates. Hollow markers = unverified placeholder coordinates. Built from <i>LandingSite Prioritization &ndash; IPT format &ndash; v05</i>.</footer>
+<footer>Data: Lake Victoria landing site survey 2020 with GPS coordinates &amp; Fish Breeding Areas (2025). Hollow markers = unverified placeholder coordinates. Built from <i>LandingSite Prioritization &ndash; IPT format &ndash; v05</i>.</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="data/data.js"></script>
+<script src="data/fba.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
