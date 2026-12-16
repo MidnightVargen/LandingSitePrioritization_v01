@@ -30,23 +30,6 @@
     </div>
 
     <section id="tab-filters" class="panel active">
-      <div class="layer-box">
-        <div class="layer-head">Map Overlays</div>
-        <label class="chk-label">
-          <input type="checkbox" id="layerFBA">
-          <span class="fba-swatch" aria-hidden="true"></span>
-          <span>Fish Breeding Areas (FBAs) <small id="fbaCountBadge"></small></span>
-        </label>
-        <div id="fbaSubOpts" class="sub-opts" style="display:none">
-          <div class="sub-title">Show FBAs for countries:</div>
-          <div class="country-chks">
-            <label class="chk-inline"><input type="checkbox" class="fba-country" value="Kenya" checked> Kenya</label>
-            <label class="chk-inline"><input type="checkbox" class="fba-country" value="Tanzania" checked> Tanzania</label>
-            <label class="chk-inline"><input type="checkbox" class="fba-country" value="Uganda" checked> Uganda</label>
-          </div>
-        </div>
-      </div>
-
       <label>Country <select id="fCountry"></select></label>
       <label>Meets EU export requirements<br>(Fish factory agents buy fish (#69))
         <select id="fAgents"><option value="all">(All)</option><option value="1">Yes</option><option value="0">No</option></select>
@@ -61,6 +44,26 @@
       <label>Search landing site / district
         <input type="text" id="fSearch" placeholder="e.g. Bugoto">
       </label>
+
+      <div class="layers-box">
+        <div class="layers-title">Map Layers</div>
+        <label class="layer-toggle">
+          <input type="checkbox" id="toggleFBA">
+          <span class="fba-swatch" aria-hidden="true"></span>
+          <span>Fish Breeding Areas</span>
+        </label>
+        <div id="fbaCountryWrap" class="fba-countries" style="display:none">
+          <div class="fba-chdr">
+            <span>Show for countries:</span>
+            <span class="fba-clinks">
+              <a href="#" id="fbaAll">All</a> &middot; <a href="#" id="fbaNone">None</a>
+            </span>
+          </div>
+          <div id="fbaCountryList" class="fba-clist"></div>
+          <div id="fbaCount" class="fba-count"></div>
+        </div>
+      </div>
+
       <button id="resetBtn" class="btn">Reset filters</button>
       <p class="note"><b>#69</b> flags sites where fish-factory agents buy fish &mdash; used as a proxy for meeting EU export requirements. Percentile scores are recalculated across the sites that pass the filters, as in the Excel model.</p>
     </section>
@@ -104,7 +107,7 @@
     <div id="more" class="note"></div>
   </aside>
 </main>
-<footer>Data: Lake Victoria landing site survey 2020 with GPS coordinates &amp; Fish Breeding Areas (2025). Hollow markers = unverified placeholder coordinates. Built from <i>LandingSite Prioritization &ndash; IPT format &ndash; v05</i>.</footer>
+<footer>Data: Lake Victoria landing site survey 2020 with GPS coordinates &amp; Fish Breeding Areas (FBA_Points_2025_09_05). Hollow markers = unverified placeholder coordinates. Built from <i>LandingSite Prioritization &ndash; IPT format &ndash; v05</i>.</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="data/data.js"></script>
 <script src="data/fba.js"></script>
