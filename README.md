@@ -7,6 +7,7 @@ Interactive web map for exploring and ranking 1,364 Lake Victoria landing sites 
 - Filters & Layers: Toggleable **Landing Sites** layer grouped with Country, Fish Factory Agents Buy Fish (#69, proxy for EU export requirements), and minimum boats filters, plus a toggleable **Fish Breeding Areas** overlay (164 mapped points from `FBA_Points_2025_09_05`) with per-country toggle buttons and popups showing area name, Country, Admin 1, and Admin 2
 - Live re-weighting of the five pillars and all 48 variables (include, direction, weight)
 - Ranked table, click to zoom, popups with pillar sub-scores, CSV export
+- **Site Audit** tab powered by `LandingSite_Coordinate_Quality_Assessment_v05.xlsx` (`LandingSite_Audit`), showing coordinate quality status, 500 m shore check, duplicate share counts, quality notes, and the nearest shoreline point (Cols X & Y)
 
 ## Scoring (same as Excel model)
 1. Filters select the sites; each variable is converted to a percentile (PERCENTRANK.INC) across the filtered sites only; missing values score 0.
@@ -27,4 +28,4 @@ Interactive web map for exploring and ranking 1,364 Lake Victoria landing sites 
 To run locally: `python -m http.server` in this folder, then open http://localhost:8000.
 
 ## Updating data
-`data/data.js` holds the model settings and site records. `data/fba.js` holds the Fish Breeding Area points converted from `FBA_Points_2025_09_05.shp`.
+`data/data.js` holds the model settings and site records. `data/fba.js` holds the Fish Breeding Area points converted from `FBA_Points_2025_09_05.shp`. `data/audit.js` holds the 1,364 coordinate audit records from `LandingSite_Coordinate_Quality_Assessment_v05.xlsx`.

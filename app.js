@@ -420,10 +420,10 @@ function legend(mode,max){
   }
   if(_verifySelected){
     var vcol=verifyStatusColor(_verifySelected.status);
-    h+='<div'+((sitesOn||fbaOn)?' class="leg-sep"':'')+'><b>Site verification (#'+_verifySelected.id+')</b></div>';
+    h+='<div'+((sitesOn||fbaOn)?' class="leg-sep"':'')+'><b>Site Audit (#'+_verifySelected.id+')</b></div>';
     h+='<div><i style="background:'+vcol+';border:2px solid #fff;box-shadow:0 0 0 1px #222"></i>Source location (Cols K, L)</div>';
-    if(_verifyHasSuggestedShown){
-      h+='<div><i style="background:#1565C0;border:2px solid #fff;box-shadow:0 0 0 1px #1565C0;border-radius:2px"></i>Suggested shoreline (Cols X, Y)</div>';
+    if(_verifyHasNearestShown){
+      h+='<div><i style="background:#1565C0;border:2px solid #fff;box-shadow:0 0 0 1px #1565C0;border-radius:2px"></i>Nearest shoreline (Cols X, Y)</div>';
     }
   }
   $("legend").style.display=h?"":"none";
@@ -478,12 +478,12 @@ $("csvBtn").onclick=function(){
   var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download="landing_site_ranking.csv"; a.click(); };
 
 
-// ---------- Site Verification (LandingSite_Audit) ----------
+// ---------- Site Audit (LandingSite_Audit v05) ----------
 var AUDIT = (window.SITE_AUDIT || []).slice().sort(function(a, b) { return a.id - b.id; });
 var verifyLayer = L.layerGroup().addTo(map);
 var _verifyFiltered = AUDIT.slice();
 var _verifySelected = null;
-var _verifyHasSuggestedShown = false;
+var _verifyHasNearestShown = false;
 
 function otherLayersHidden() {
   return !!($("verifyHideOther") && $("verifyHideOther").checked);
@@ -505,15 +505,20 @@ function fmtMeters(m) {
   return m >= 1000 ? (m / 1000).toFixed(2) + " km (" + Math.round(m).toLocaleString() + " m)" : Math.round(m).toLocaleString() + " m";
 }
 
-function hasDistinctSuggested(s) {
-  return typeof s.sugLat === "number" && typeof s.sugLon === "number" &&
-    (Math.abs(s.sugLat - s.lat) > 1e-6 || Math.abs(s.sugLon - s.lon) > 1e-6);
+function hasNearestShore(s) {
+  return typeof s.nearLat === "number" && typeof s.nearLon === "number" &&
+    !isNaN(s.nearLat) && !isNaN(s.nearLon);
 }
 
-function makeVerifyIcon(color, isSuggested) {
-  if (isSuggested) {
+function hasDistinctNearest(s) {
+  return hasNearestShore(s) &&
+    (Math.abs(s.nearLat - s.lat) > 1e-6 || Math.abs(s.nearLon - s.lon) > 1e-6);
+}
+
+function makeVerifyIcon(color, isNearest) {
+  if (isNearest) {
     return L.divIcon({
-      className: "verify-pin-sug",
+      className: "verify-pin-near",
       iconSize: [22, 22],
       iconAnchor: [11, 11],
       popupAnchor: [0, -11],
@@ -538,9 +543,9 @@ function verifyPopupHtml(s) {
   var w500Text = s.w500 === "Yes"
     ? '<b style="color:#2e7d32">Yes</b> (' + fmtMeters(s.dist) + ')'
     : '<b style="color:#c62828">No</b> (' + fmtMeters(s.dist) + ')';
-  var sugText = (typeof s.sugLat === "number" && typeof s.sugLon === "number")
-    ? fmtCoord(s.sugLat) + ', ' + fmtCoord(s.sugLon)
-    : '<span style="color:#5a6b57">None (current coordinate valid)</span>';
+  var nearText = hasNearestShore(s)
+    ? '<code>' + fmtCoord(s.nearLat) + ', ' + fmtCoord(s.nearLon) + '</code>'
+    : '<span style="color:#5a6b57">—</span>';
 
   return '<div class="vpop">' +
     '<h3>#' + s.id + ' &mdash; ' + escHtml(s.name || "Unnamed site") + '</h3>' +
@@ -550,7 +555,7 @@ function verifyPopupHtml(s) {
       '<tr><td>Source (K, L)</td><td><code>' + fmtCoord(s.lat) + ', ' + fmtCoord(s.lon) + '</code></td></tr>' +
       '<tr><td>Within 500m?</td><td>' + w500Text + '</td></tr>' +
       '<tr><td>Duplicates (T)</td><td>' + dupText + '</td></tr>' +
-      '<tr><td>Suggested Lat/Lon</td><td><code>' + sugText + '</code></td></tr>' +
+      '<tr><td>Nearest Shore (X, Y)</td><td>' + nearText + '</td></tr>' +
     '</table>' +
     '<div class="vnotes"><b>Quality assessment &amp; notes:</b><br>' + escHtml(s.notes || "—") + '</div>' +
   '</div>';
@@ -571,15 +576,15 @@ function renderVerifyDetail(s) {
   var w500Html = s.w500 === "Yes"
     ? '<b style="color:#2e7d32">Yes</b> (' + fmtMeters(s.dist) + ')'
     : '<b style="color:#c62828">No</b> (' + fmtMeters(s.dist) + ')';
-  var hasSug = typeof s.sugLat === "number" && typeof s.sugLon === "number";
-  var sugHtml = hasSug
-    ? '<code>' + fmtCoord(s.sugLat) + ', ' + fmtCoord(s.sugLon) + '</code>'
-    : '<span style="color:#5a6b57">None (current coordinate valid)</span>';
+  var hasNear = hasNearestShore(s);
+  var nearHtml = hasNear
+    ? '<code>' + fmtCoord(s.nearLat) + ', ' + fmtCoord(s.nearLon) + '</code>'
+    : '<span style="color:#5a6b57">—</span>';
 
   var actions = '<div class="vactions">' +
     '<button type="button" id="vZoomSrc" class="btn small">Zoom to source</button>';
-  if (hasSug && hasDistinctSuggested(s)) {
-    actions += '<button type="button" id="vZoomSug" class="btn small secondary">Zoom to suggested</button>' +
+  if (hasNear && hasDistinctNearest(s)) {
+    actions += '<button type="button" id="vZoomNear" class="btn small secondary">Zoom to nearest shore</button>' +
       '<button type="button" id="vFitBoth" class="btn small secondary">Fit both</button>';
   }
   actions += '</div>';
@@ -592,65 +597,63 @@ function renderVerifyDetail(s) {
       '<tr><td>Source Lat, Lon (K, L)</td><td><code>' + fmtCoord(s.lat) + ', ' + fmtCoord(s.lon) + '</code></td></tr>' +
       '<tr><td>Within 500m of shore</td><td>' + w500Html + '</td></tr>' +
       '<tr><td>Duplicate coords (T)</td><td>' + dupHtml + '</td></tr>' +
-      '<tr><td>Suggested Lat, Lon</td><td>' + sugHtml + '</td></tr>' +
+      '<tr><td>Nearest Shore (X, Y)</td><td>' + nearHtml + '</td></tr>' +
     '</table>' +
-    '<div class="vnotes"><b>Quality assessment &amp; notes:</b><br>' + escHtml(s.notes || "—") +
-      (s.sugDesc ? '<div style="margin-top:4px;color:#4a5d48"><b>Suggested basis:</b> ' + escHtml(s.sugDesc) + '</div>' : '') +
-    '</div>' +
+    '<div class="vnotes"><b>Quality assessment &amp; notes:</b><br>' + escHtml(s.notes || "—") + '</div>' +
     actions;
 
   var zSrc = $("vZoomSrc");
   if (zSrc) zSrc.onclick = function() { map.setView([s.lat, s.lon], 15); };
-  var zSug = $("vZoomSug");
-  if (zSug) zSug.onclick = function() { map.setView([s.sugLat, s.sugLon], 15); };
+  var zNear = $("vZoomNear");
+  if (zNear) zNear.onclick = function() { map.setView([s.nearLat, s.nearLon], 15); };
   var zBoth = $("vFitBoth");
   if (zBoth) zBoth.onclick = function() {
-    map.fitBounds(L.latLngBounds([[s.lat, s.lon], [s.sugLat, s.sugLon]]).pad(0.25), { maxZoom: 15 });
+    map.fitBounds(L.latLngBounds([[s.lat, s.lon], [s.nearLat, s.nearLon]]).pad(0.25), { maxZoom: 15 });
   };
 }
 
 function plotVerifySite(s, shouldZoom) {
   verifyLayer.clearLayers();
-  _verifyHasSuggestedShown = false;
+  _verifyHasNearestShown = false;
   if (!s || typeof s.lat !== "number" || typeof s.lon !== "number") {
     if (_lastLegend) legend(_lastLegend.mode, _lastLegend.max);
     return;
   }
   var col = verifyStatusColor(s.status);
-  var showSug = !$("verifyShowSuggested") || $("verifyShowSuggested").checked;
-  var distinctSug = showSug && hasDistinctSuggested(s);
+  var showNear = !$("verifyShowNearest") || $("verifyShowNearest").checked;
+  var distinctNear = showNear && hasDistinctNearest(s);
 
-  if (distinctSug) {
-    _verifyHasSuggestedShown = true;
+  if (distinctNear) {
+    _verifyHasNearestShown = true;
     var p1 = L.latLng(s.lat, s.lon);
-    var p2 = L.latLng(s.sugLat, s.sugLon);
+    var p2 = L.latLng(s.nearLat, s.nearLon);
     var shiftM = p1.distanceTo(p2);
     L.polyline([p1, p2], {
       color: "#1565C0",
       weight: 2.5,
       dashArray: "6,6",
       opacity: 0.9
-    }).bindTooltip("Shift to suggested shoreline: " + fmtDist(shiftM)).addTo(verifyLayer);
+    }).bindTooltip("Distance to nearest shoreline: " + fmtDist(shiftM)).addTo(verifyLayer);
 
-    var sugMarker = L.marker([s.sugLat, s.sugLon], { icon: makeVerifyIcon("#1565C0", true), zIndexOffset: 900 });
-    sugMarker.bindTooltip("Suggested shoreline for #" + s.id + " " + (s.name || ""));
-    sugMarker.on("click", function(ev) {
+    var nearMarker = L.marker([s.nearLat, s.nearLon], { icon: makeVerifyIcon("#1565C0", true), zIndexOffset: 900 });
+    nearMarker.bindTooltip("Nearest shoreline for #" + s.id + " " + (s.name || ""));
+    nearMarker.on("click", function(ev) {
       L.DomEvent.stopPropagation(ev);
-      if (measuring) { addMeasurePt(sugMarker.getLatLng()); return; }
-      sugMarker.bindPopup(
+      if (measuring) { addMeasurePt(nearMarker.getLatLng()); return; }
+      nearMarker.bindPopup(
         '<div class="vpop">' +
-          '<span class="vstatus-pill" style="background:#1565C0">Suggested Shoreline</span>' +
+          '<span class="vstatus-pill" style="background:#1565C0">Nearest Shoreline</span>' +
           '<h3>#' + s.id + ' &mdash; ' + escHtml(s.name || "Unnamed site") + '</h3>' +
           '<table>' +
-            '<tr><td>Suggested Lat, Lon</td><td><code>' + fmtCoord(s.sugLat) + ', ' + fmtCoord(s.sugLon) + '</code></td></tr>' +
-            '<tr><td>Shift from source</td><td>' + fmtDist(shiftM) + '</td></tr>' +
+            '<tr><td>Nearest Shore (X, Y)</td><td><code>' + fmtCoord(s.nearLat) + ', ' + fmtCoord(s.nearLon) + '</code></td></tr>' +
+            '<tr><td>Distance from source</td><td>' + fmtDist(shiftM) + '</td></tr>' +
+            (s.distSrc ? '<tr><td>Shoreline source</td><td>' + escHtml(s.distSrc) + '</td></tr>' : '') +
           '</table>' +
-          (s.sugDesc ? '<div class="vnotes">' + escHtml(s.sugDesc) + '</div>' : '') +
         '</div>',
         { maxWidth: 320 }
       ).openPopup();
     });
-    sugMarker.addTo(verifyLayer);
+    nearMarker.addTo(verifyLayer);
   }
 
   var srcMarker = L.marker([s.lat, s.lon], { icon: makeVerifyIcon(col, false), zIndexOffset: 1000 });
@@ -663,8 +666,8 @@ function plotVerifySite(s, shouldZoom) {
   srcMarker.addTo(verifyLayer);
 
   if (shouldZoom !== false) {
-    if (distinctSug) {
-      map.fitBounds(L.latLngBounds([[s.lat, s.lon], [s.sugLat, s.sugLon]]).pad(0.28), { maxZoom: 15 });
+    if (distinctNear) {
+      map.fitBounds(L.latLngBounds([[s.lat, s.lon], [s.nearLat, s.nearLon]]).pad(0.28), { maxZoom: 15 });
     } else {
       map.setView([s.lat, s.lon], 15);
     }
@@ -747,7 +750,7 @@ function stepVerify(delta) {
   selectVerifySite(_verifyFiltered[nextIdx].id, true);
 }
 
-function initSiteVerification() {
+function initSiteAudit() {
   var listEl = $("verifyList");
   if (!listEl) return;
 
@@ -765,8 +768,8 @@ function initSiteVerification() {
       updateFBA();
     };
   }
-  if ($("verifyShowSuggested")) {
-    $("verifyShowSuggested").onchange = function() {
+  if ($("verifyShowNearest")) {
+    $("verifyShowNearest").onchange = function() {
       if (_verifySelected) plotVerifySite(_verifySelected, false);
     };
   }
@@ -775,7 +778,7 @@ function initSiteVerification() {
   if ($("verifyClearBtn")) {
     $("verifyClearBtn").onclick = function() {
       _verifySelected = null;
-      _verifyHasSuggestedShown = false;
+      _verifyHasNearestShown = false;
       verifyLayer.clearLayers();
       listEl.querySelectorAll(".verify-item.active").forEach(function(el) { el.classList.remove("active"); });
       renderVerifyDetail(null);
@@ -786,5 +789,5 @@ function initSiteVerification() {
   renderVerifyList();
 }
 
-buildWeights(); buildVars(); initFBAControls(); initSiteVerification(); window._fit=true; update();
+buildWeights(); buildVars(); initFBAControls(); initSiteAudit(); window._fit=true; update();
 })();
