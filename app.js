@@ -418,9 +418,18 @@ function legend(mode,max){
   if(fbaOn){
     h+='<div'+(sitesOn?' class="leg-sep"':'')+'><img src="assets/fba-icon.png" class="fba-leg-img" alt="" aria-hidden="true">Fish Breeding Area ('+_fbaShownCount+')</div>';
   }
+  if(_auditMode){
+    var sfEl=$("verifyStatusFilter");
+    var sfLabel=sfEl&&sfEl.selectedIndex>=0?sfEl.options[sfEl.selectedIndex].text:"Filtered sites";
+    h+='<div'+((sitesOn||fbaOn)?' class="leg-sep"':'')+'><b>Site Audit Mode ('+_verifyFiltered.length.toLocaleString()+')</b></div>';
+    h+='<div style="font-size:11px;color:#4a5d48;margin-bottom:3px">'+escHtml(sfLabel)+'</div>';
+    h+='<div><i style="background:#2e7d32"></i>Good</div>';
+    h+='<div><i style="background:#ef6c00"></i>Fair &ndash; Shared Shore Point</div>';
+    h+='<div><i style="background:#c62828"></i>Poor (Needs Correction)</div>';
+  }
   if(_verifySelected){
     var vcol=verifyStatusColor(_verifySelected.status);
-    h+='<div'+((sitesOn||fbaOn)?' class="leg-sep"':'')+'><b>Site Audit (#'+_verifySelected.id+')</b></div>';
+    h+='<div'+((sitesOn||fbaOn||_auditMode)?' class="leg-sep"':'')+'><b>Selected Site (#'+_verifySelected.id+')</b></div>';
     h+='<div><i style="background:'+vcol+';border:2px solid #fff;box-shadow:0 0 0 1px #222"></i>Source location (Cols K, L)</div>';
     if(_verifyHasNearestShown){
       h+='<div><i style="background:#1565C0;border:2px solid #fff;box-shadow:0 0 0 1px #1565C0;border-radius:2px"></i>Nearest shoreline (Cols X, Y)</div>';
@@ -480,10 +489,70 @@ $("csvBtn").onclick=function(){
 
 // ---------- Site Audit (LandingSite_Audit v05) ----------
 var AUDIT = (window.SITE_AUDIT || []).slice().sort(function(a, b) { return a.id - b.id; });
+var auditBulkLayer = L.layerGroup().addTo(map);
 var verifyLayer = L.layerGroup().addTo(map);
 var _verifyFiltered = AUDIT.slice();
 var _verifySelected = null;
 var _verifyHasNearestShown = false;
+var _auditMode = false;
+var _prevHideOther = false;
+
+function renderAuditBulkLayer(shouldFit) {
+  auditBulkLayer.clearLayers();
+  if (!_auditMode) {
+    if (_lastLegend) legend(_lastLegend.mode, _lastLegend.max);
+    return;
+  }
+  var pts = [];
+  _verifyFiltered.forEach(function(s) {
+    if (typeof s.lat !== "number" || typeof s.lon !== "number") return;
+    var col = verifyStatusColor(s.status);
+    var m = L.circleMarker([s.lat, s.lon], {
+      radius: 6,
+      color: "#1d2a1d",
+      weight: 1,
+      fillColor: col,
+      fillOpacity: 0.85
+    });
+    var tip = "#" + s.id + " " + (s.name || "Unnamed site") + " (" + (s.status || "Unknown") + ")" + (s.dup > 1 ? " · ×" + s.dup : "");
+    m.bindTooltip(tip);
+    m.on("click", function(ev) {
+      L.DomEvent.stopPropagation(ev);
+      if (measuring) { addMeasurePt(m.getLatLng()); return; }
+      selectVerifySite(s.id, true);
+    });
+    m.addTo(auditBulkLayer);
+    pts.push([s.lat, s.lon]);
+  });
+  if (shouldFit && pts.length) {
+    map.fitBounds(L.latLngBounds(pts).pad(0.12), { maxZoom: 14 });
+  }
+  if (_lastLegend) legend(_lastLegend.mode, _lastLegend.max);
+}
+
+function setAuditMode(on) {
+  _auditMode = !!on;
+  var btn = $("auditModeBtn");
+  if (btn) {
+    btn.classList.toggle("active", _auditMode);
+    btn.setAttribute("aria-pressed", _auditMode ? "true" : "false");
+    btn.textContent = _auditMode ? "Exit Audit Mode" : "Enter Audit Mode";
+  }
+  var hideChk = $("verifyHideOther");
+  if (_auditMode) {
+    _prevHideOther = hideChk ? hideChk.checked : false;
+    if (hideChk) hideChk.checked = true;
+    update();
+    updateFBA();
+    renderAuditBulkLayer(true);
+  } else {
+    auditBulkLayer.clearLayers();
+    if (hideChk) hideChk.checked = _prevHideOther;
+    update();
+    updateFBA();
+    if (_lastLegend) legend(_lastLegend.mode, _lastLegend.max);
+  }
+}
 
 function otherLayersHidden() {
   return !!($("verifyHideOther") && $("verifyHideOther").checked);
@@ -717,6 +786,7 @@ function renderVerifyList() {
 
   if (!_verifyFiltered.length) {
     listEl.innerHTML = '<div class="note" style="padding:10px">No audit sites match the current search/filter.</div>';
+    if (_auditMode) renderAuditBulkLayer(false);
     return;
   }
 
@@ -736,6 +806,7 @@ function renderVerifyList() {
       (tags ? '<div class="vitem-tags">' + tags + '</div>' : '') +
     '</div>';
   }).join("");
+  if (_auditMode) renderAuditBulkLayer(false);
 }
 
 function stepVerify(delta) {
@@ -760,8 +831,18 @@ function initSiteAudit() {
     selectVerifySite(+item.dataset.id, false);
   };
 
+  if ($("auditModeBtn")) {
+    $("auditModeBtn").onclick = function() {
+      setAuditMode(!_auditMode);
+    };
+  }
   if ($("verifySearch")) $("verifySearch").oninput = renderVerifyList;
-  if ($("verifyStatusFilter")) $("verifyStatusFilter").onchange = renderVerifyList;
+  if ($("verifyStatusFilter")) {
+    $("verifyStatusFilter").onchange = function() {
+      renderVerifyList();
+      if (_auditMode) renderAuditBulkLayer(true);
+    };
+  }
   if ($("verifyHideOther")) {
     $("verifyHideOther").onchange = function() {
       update();

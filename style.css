@@ -115,3 +115,8 @@ footer{font-size:11px;color:#5a6b57;padding:5px 14px;background:#e8f0e5}
 .vpop td{border:0;padding:2px 4px;vertical-align:top}
 .vpop td:first-child{color:#4d604a;font-weight:bold;white-space:nowrap;width:112px}
 .vpop .vnotes{margin-top:5px;font-size:11px}
+
+.audit-mode-btn{width:100%;background:#5e35b1;color:#fff;font-weight:bold;padding:7px 10px;font-size:12.5px;border-radius:5px;transition:background .15s ease,box-shadow .15s ease}
+.audit-mode-btn:hover{background:#4527a0}
+.audit-mode-btn.active{background:#c62828;box-shadow:0 0 0 2px rgba(198,40,40,.22)}
+.audit-mode-btn.active:hover{background:#a31d1d}
