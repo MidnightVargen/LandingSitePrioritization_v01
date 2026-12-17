@@ -783,6 +783,12 @@ function renderVerifyList() {
   if ($("verifyCount")) {
     $("verifyCount").textContent = _verifyFiltered.length.toLocaleString() + " of " + AUDIT.length.toLocaleString() + " sites";
   }
+  if ($("auditCsvBtn")) {
+    $("auditCsvBtn").disabled = !_verifyFiltered.length;
+    $("auditCsvBtn").title = _verifyFiltered.length
+      ? "Export " + _verifyFiltered.length.toLocaleString() + " currently filtered audit sites as CSV"
+      : "No filtered sites to export";
+  }
 
   if (!_verifyFiltered.length) {
     listEl.innerHTML = '<div class="note" style="padding:10px">No audit sites match the current search/filter.</div>';
@@ -821,6 +827,64 @@ function stepVerify(delta) {
   selectVerifySite(_verifyFiltered[nextIdx].id, true);
 }
 
+function exportAuditCsv() {
+  if (!_verifyFiltered.length) return;
+  var head = [
+    "Survey Row ID (#1)",
+    "LVFO Site ID (#81)",
+    "Country",
+    "Admin 1",
+    "Admin 2",
+    "Village / Sublocation",
+    "Landing Site Name",
+    "Island Site? (#21)",
+    "Source Latitude (Col K)",
+    "Source Longitude (Col L)",
+    "Best Verified Shore Distance (m)",
+    "Shore Distance Source",
+    "Within 500m of Shore?",
+    "Coord Share Count (Col T)",
+    "Point Quality Status",
+    "Nearest Shoreline Latitude (Col X)",
+    "Nearest Shoreline Longitude (Col Y)",
+    "Quality Assessment & Spatial Notes"
+  ];
+  var lines = [head].concat(_verifyFiltered.map(function(s) {
+    return [
+      s.id,
+      s.lvfo,
+      s.country,
+      s.admin1,
+      s.admin2,
+      s.village,
+      s.name,
+      s.island,
+      s.lat,
+      s.lon,
+      s.dist,
+      s.distSrc,
+      s.w500,
+      s.dup,
+      s.status,
+      s.nearLat,
+      s.nearLon,
+      s.notes
+    ];
+  }));
+  var csv = "\uFEFF" + lines.map(function(r) {
+    return r.map(function(v) {
+      v = (v == null ? "" : String(v));
+      return /["\n,]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    }).join(",");
+  }).join("\n");
+  var sf = $("verifyStatusFilter") ? $("verifyStatusFilter").value : "all";
+  var slug = String(sf).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "filtered";
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+  a.download = "site_audit_" + slug + ".csv";
+  a.click();
+}
+
 function initSiteAudit() {
   var listEl = $("verifyList");
   if (!listEl) return;
@@ -835,6 +899,9 @@ function initSiteAudit() {
     $("auditModeBtn").onclick = function() {
       setAuditMode(!_auditMode);
     };
+  }
+  if ($("auditCsvBtn")) {
+    $("auditCsvBtn").onclick = exportAuditCsv;
   }
   if ($("verifySearch")) $("verifySearch").oninput = renderVerifyList;
   if ($("verifyStatusFilter")) {

@@ -80,7 +80,10 @@
     <section id="tab-verify" class="panel">
       <div class="layers-box verify-box">
         <div class="layers-title verify-title">Coordinate Audit &amp; Map View</div>
-        <button type="button" id="auditModeBtn" class="btn audit-mode-btn" aria-pressed="false">Enter Audit Mode</button>
+        <div class="audit-btn-row">
+          <button type="button" id="auditModeBtn" class="btn audit-mode-btn" aria-pressed="false">Enter Audit Mode</button>
+          <button type="button" id="auditCsvBtn" class="btn audit-csv-btn" title="Export currently filtered audit sites as CSV">Export CSV</button>
+        </div>
         <label class="layer-toggle verify-toggle" style="margin-top:8px">
           <input type="checkbox" id="verifyHideOther">
           <span>Turn off other map layers</span>

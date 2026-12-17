@@ -116,7 +116,11 @@ footer{font-size:11px;color:#5a6b57;padding:5px 14px;background:#e8f0e5}
 .vpop td:first-child{color:#4d604a;font-weight:bold;white-space:nowrap;width:112px}
 .vpop .vnotes{margin-top:5px;font-size:11px}
 
-.audit-mode-btn{width:100%;background:#5e35b1;color:#fff;font-weight:bold;padding:7px 10px;font-size:12.5px;border-radius:5px;transition:background .15s ease,box-shadow .15s ease}
+.audit-btn-row{display:flex;gap:6px;align-items:stretch}
+.audit-mode-btn{flex:1;background:#5e35b1;color:#fff;font-weight:bold;padding:7px 10px;font-size:12.5px;border-radius:5px;transition:background .15s ease,box-shadow .15s ease}
+.audit-csv-btn{background:#2d7c31;color:#fff;font-weight:bold;padding:7px 10px;font-size:12px;border-radius:5px;white-space:nowrap;flex-shrink:0}
+.audit-csv-btn:hover{background:#1a5e1f}
+.audit-csv-btn:disabled{opacity:.5;cursor:not-allowed}
 .audit-mode-btn:hover{background:#4527a0}
 .audit-mode-btn.active{background:#c62828;box-shadow:0 0 0 2px rgba(198,40,40,.22)}
 .audit-mode-btn.active:hover{background:#a31d1d}
