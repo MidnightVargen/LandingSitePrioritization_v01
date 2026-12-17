@@ -27,6 +27,7 @@
       <button class="tab active" data-tab="filters">Filters &amp; Layers</button>
       <button class="tab" data-tab="weights">Pillar weights</button>
       <button class="tab" data-tab="vars">Variables</button>
+      <button class="tab" data-tab="verify">Site verification</button>
     </div>
 
     <section id="tab-filters" class="panel active">
@@ -75,6 +76,48 @@
       <p class="note">Tick the variables to include, choose the direction (higher or lower = higher priority) and the weight within its pillar.</p>
       <div id="varList"></div>
     </section>
+
+    <section id="tab-verify" class="panel">
+      <div class="layers-box verify-box">
+        <div class="layers-title verify-title">Coordinate Audit &amp; Map View</div>
+        <label class="layer-toggle verify-toggle">
+          <input type="checkbox" id="verifyHideOther">
+          <span>Turn off other map layers</span>
+        </label>
+        <label class="layer-toggle verify-toggle" style="margin-top:6px">
+          <input type="checkbox" id="verifyShowSuggested" checked>
+          <span>Show suggested shoreline point</span>
+        </label>
+      </div>
+
+      <div class="verify-filters">
+        <input type="text" id="verifySearch" placeholder="Search Row ID, site name, village, district...">
+        <select id="verifyStatusFilter" aria-label="Filter by audit status">
+          <option value="all">All audit statuses (1,364)</option>
+          <option value="dup">Duplicate coordinates only (Col T &gt; 1)</option>
+          <option value="gt500">Outside 500m of shore (No)</option>
+          <option value="Good">Good</option>
+          <option value="Fair - Shared Shore Point">Fair - Shared Shore Point</option>
+          <option value="Poor - 500m to 3km from Shore">Poor - 500m to 3km from Shore</option>
+          <option value="Poor - Far Inland (>3km)">Poor - Far Inland (&gt;3km)</option>
+          <option value="Poor - Wrong District / Island Match">Poor - Wrong District / Island Match</option>
+          <option value="Poor - Open Water (Sign-Flip Bug)">Poor - Open Water (Sign-Flip Bug)</option>
+        </select>
+        <div class="verify-nav">
+          <span id="verifyCount" class="note"></span>
+          <div class="verify-nav-btns">
+            <button type="button" id="verifyPrev" class="btn small secondary" title="Previous site">&lsaquo; Prev</button>
+            <button type="button" id="verifyNext" class="btn small secondary" title="Next site">Next &rsaquo;</button>
+            <button type="button" id="verifyClearBtn" class="btn small secondary" title="Clear map pin">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="verifyList" class="verify-list" role="listbox" aria-label="Landing sites ordered by Survey Row ID"></div>
+      <div id="verifyDetail" class="verify-detail">
+        <p class="note" style="margin:0">Select a site from the list above (ordered by Column A / Survey Row ID) to inspect its source coordinates (Cols K &amp; L) and audit details on the map.</p>
+      </div>
+    </section>
   </aside>
 
   <div id="mapwrap">
@@ -104,10 +147,11 @@
     <div id="more" class="note"></div>
   </aside>
 </main>
-<footer>Data: Lake Victoria landing site survey 2020 with GPS coordinates &amp; Fish Breeding Areas (FBA_Points_2025_09_05). Hollow markers = unverified placeholder coordinates. Built from <i>LandingSite Prioritization &ndash; IPT format &ndash; v05</i>.</footer>
+<footer>Data: Lake Victoria landing site survey 2020 with GPS coordinates &amp; Fish Breeding Areas (FBA_Points_2025_09_05). Coordinate Audit: <i>LandingSite_Audit (v04)</i>. Built from <i>LandingSite Prioritization &ndash; IPT format &ndash; v05</i>.</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="data/data.js"></script>
 <script src="data/fba.js"></script>
+<script src="data/audit.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

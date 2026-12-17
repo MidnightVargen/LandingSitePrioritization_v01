@@ -103,7 +103,7 @@ function initFBAControls() {
 function updateFBA() {
   fbaLayer.clearLayers();
   _fbaShownCount = 0;
-  var on = $("toggleFBA") && $("toggleFBA").checked;
+  var on = $("toggleFBA") && $("toggleFBA").checked && !otherLayersHidden();
   if (!on) {
     if ($("fbaCount")) $("fbaCount").textContent = "";
     if (_lastLegend) legend(_lastLegend.mode, _lastLegend.max);
@@ -404,8 +404,9 @@ map.on("popupopen",function(ev){
 var _n=0, shown=[];
 function legend(mode,max){
   _lastLegend={mode:mode,max:max};
-  var sitesOn=!$("toggleSites")||$("toggleSites").checked;
-  var fbaOn=$("toggleFBA")&&$("toggleFBA").checked;
+  var hideOther=otherLayersHidden();
+  var sitesOn=(!$("toggleSites")||$("toggleSites").checked)&&!hideOther;
+  var fbaOn=$("toggleFBA")&&$("toggleFBA").checked&&!hideOther;
   var h="";
   if(sitesOn){
     h+="<b>"+{tier:"Priority tier",score:"Priority score",country:"Country",agents:"Agents buy fish (#69)"}[mode]+"</b>";
@@ -416,6 +417,14 @@ function legend(mode,max){
   }
   if(fbaOn){
     h+='<div'+(sitesOn?' class="leg-sep"':'')+'><img src="assets/fba-icon.png" class="fba-leg-img" alt="" aria-hidden="true">Fish Breeding Area ('+_fbaShownCount+')</div>';
+  }
+  if(_verifySelected){
+    var vcol=verifyStatusColor(_verifySelected.status);
+    h+='<div'+((sitesOn||fbaOn)?' class="leg-sep"':'')+'><b>Site verification (#'+_verifySelected.id+')</b></div>';
+    h+='<div><i style="background:'+vcol+';border:2px solid #fff;box-shadow:0 0 0 1px #222"></i>Source location (Cols K, L)</div>';
+    if(_verifyHasSuggestedShown){
+      h+='<div><i style="background:#1565C0;border:2px solid #fff;box-shadow:0 0 0 1px #1565C0;border-radius:2px"></i>Suggested shoreline (Cols X, Y)</div>';
+    }
   }
   $("legend").style.display=h?"":"none";
   $("legend").innerHTML=h; }
@@ -429,7 +438,10 @@ function update(){
   var maxS=0,maxB=0; sites.forEach(function(s){ if(s._score>maxS) maxS=s._score; if((s["#87"]||0)>maxB) maxB=s["#87"]; });
   layer.clearLayers(); markers={};
   var pts=[];
-  var sitesOn=!$("toggleSites")||$("toggleSites").checked;
+  var hideOther=otherLayersHidden();
+  var sitesOn=(!$("toggleSites")||$("toggleSites").checked)&&!hideOther;
+  var mt=document.querySelector(".maptools");
+  if(mt) mt.style.display=hideOther?"none":"flex";
   if(sitesOn){
     visSites.forEach(function(s){
       if(typeof s["#85"]!=="number"||typeof s["#86"]!=="number") return;
@@ -465,5 +477,314 @@ $("csvBtn").onclick=function(){
   var csv=lines.map(function(r){return r.map(function(v){v=(v==null?"":String(v)); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(",");}).join("\n");
   var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download="landing_site_ranking.csv"; a.click(); };
 
-buildWeights(); buildVars(); initFBAControls(); window._fit=true; update();
+
+// ---------- Site Verification (LandingSite_Audit) ----------
+var AUDIT = (window.SITE_AUDIT || []).slice().sort(function(a, b) { return a.id - b.id; });
+var verifyLayer = L.layerGroup().addTo(map);
+var _verifyFiltered = AUDIT.slice();
+var _verifySelected = null;
+var _verifyHasSuggestedShown = false;
+
+function otherLayersHidden() {
+  return !!($("verifyHideOther") && $("verifyHideOther").checked);
+}
+
+function verifyStatusColor(status) {
+  if (!status) return "#546e7a";
+  if (status === "Good") return "#2e7d32";
+  if (status.indexOf("Fair") === 0) return "#ef6c00";
+  return "#c62828";
+}
+
+function fmtCoord(v) {
+  return typeof v === "number" && !isNaN(v) ? v.toFixed(6) : "—";
+}
+
+function fmtMeters(m) {
+  if (typeof m !== "number" || isNaN(m)) return "—";
+  return m >= 1000 ? (m / 1000).toFixed(2) + " km (" + Math.round(m).toLocaleString() + " m)" : Math.round(m).toLocaleString() + " m";
+}
+
+function hasDistinctSuggested(s) {
+  return typeof s.sugLat === "number" && typeof s.sugLon === "number" &&
+    (Math.abs(s.sugLat - s.lat) > 1e-6 || Math.abs(s.sugLon - s.lon) > 1e-6);
+}
+
+function makeVerifyIcon(color, isSuggested) {
+  if (isSuggested) {
+    return L.divIcon({
+      className: "verify-pin-sug",
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+      popupAnchor: [0, -11],
+      html: '<svg width="22" height="22" viewBox="0 0 22 22"><polygon points="11,2 20,11 11,20 2,11" fill="#1565C0" stroke="#ffffff" stroke-width="2.5"/><circle cx="11" cy="11" r="2.5" fill="#ffffff"/></svg>'
+    });
+  }
+  return L.divIcon({
+    className: "verify-pin-source",
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+    popupAnchor: [0, -13],
+    html: '<svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" fill="' + color + '" stroke="#ffffff" stroke-width="3"/><circle cx="13" cy="13" r="11.5" fill="none" stroke="#1d2a1d" stroke-width="1"/><circle cx="13" cy="13" r="3" fill="#ffffff"/></svg>'
+  });
+}
+
+function verifyPopupHtml(s) {
+  var col = verifyStatusColor(s.status);
+  var loc = [s.village, s.admin2, s.admin1, s.country].filter(Boolean).join(", ");
+  var dupText = s.dup > 1
+    ? '<b style="color:#b25000">Yes</b> (shared by ' + s.dup + ' sites)'
+    : '<b style="color:#2e7d32">No</b> (unique, 1 site)';
+  var w500Text = s.w500 === "Yes"
+    ? '<b style="color:#2e7d32">Yes</b> (' + fmtMeters(s.dist) + ')'
+    : '<b style="color:#c62828">No</b> (' + fmtMeters(s.dist) + ')';
+  var sugText = (typeof s.sugLat === "number" && typeof s.sugLon === "number")
+    ? fmtCoord(s.sugLat) + ', ' + fmtCoord(s.sugLon)
+    : '<span style="color:#5a6b57">None (current coordinate valid)</span>';
+
+  return '<div class="vpop">' +
+    '<h3>#' + s.id + ' &mdash; ' + escHtml(s.name || "Unnamed site") + '</h3>' +
+    '<div class="vsub">' + escHtml(loc) + ((s.island && s.island.indexOf("Yes") === 0) ? ' &middot; <b>Island site</b>' : '') + '</div>' +
+    '<span class="vstatus-pill" style="background:' + col + '">' + escHtml(s.status || "Unknown") + '</span>' +
+    '<table>' +
+      '<tr><td>Source (K, L)</td><td><code>' + fmtCoord(s.lat) + ', ' + fmtCoord(s.lon) + '</code></td></tr>' +
+      '<tr><td>Within 500m?</td><td>' + w500Text + '</td></tr>' +
+      '<tr><td>Duplicates (T)</td><td>' + dupText + '</td></tr>' +
+      '<tr><td>Suggested Lat/Lon</td><td><code>' + sugText + '</code></td></tr>' +
+    '</table>' +
+    '<div class="vnotes"><b>Quality assessment &amp; notes:</b><br>' + escHtml(s.notes || "—") + '</div>' +
+  '</div>';
+}
+
+function renderVerifyDetail(s) {
+  var box = $("verifyDetail");
+  if (!box) return;
+  if (!s) {
+    box.innerHTML = '<p class="note" style="margin:0">Select a site from the list above (ordered by Column A / Survey Row ID) to inspect its source coordinates (Cols K &amp; L) and audit details on the map.</p>';
+    return;
+  }
+  var col = verifyStatusColor(s.status);
+  var loc = [s.village, s.admin2, s.admin1, s.country].filter(Boolean).join(", ");
+  var dupHtml = s.dup > 1
+    ? '<b style="color:#b25000">Yes &mdash; shared by ' + s.dup + ' sites</b>'
+    : '<b style="color:#2e7d32">No</b> (unique)';
+  var w500Html = s.w500 === "Yes"
+    ? '<b style="color:#2e7d32">Yes</b> (' + fmtMeters(s.dist) + ')'
+    : '<b style="color:#c62828">No</b> (' + fmtMeters(s.dist) + ')';
+  var hasSug = typeof s.sugLat === "number" && typeof s.sugLon === "number";
+  var sugHtml = hasSug
+    ? '<code>' + fmtCoord(s.sugLat) + ', ' + fmtCoord(s.sugLon) + '</code>'
+    : '<span style="color:#5a6b57">None (current coordinate valid)</span>';
+
+  var actions = '<div class="vactions">' +
+    '<button type="button" id="vZoomSrc" class="btn small">Zoom to source</button>';
+  if (hasSug && hasDistinctSuggested(s)) {
+    actions += '<button type="button" id="vZoomSug" class="btn small secondary">Zoom to suggested</button>' +
+      '<button type="button" id="vFitBoth" class="btn small secondary">Fit both</button>';
+  }
+  actions += '</div>';
+
+  box.innerHTML =
+    '<h3>#' + s.id + ' &mdash; ' + escHtml(s.name || "Unnamed site") + '</h3>' +
+    '<div class="vsub">' + escHtml(loc) + (s.lvfo ? ' &middot; LVFO #' + s.lvfo : '') + ((s.island && s.island.indexOf("Yes") === 0) ? ' &middot; <b>Island</b>' : '') + '</div>' +
+    '<span class="vstatus-pill" style="background:' + col + '">' + escHtml(s.status || "Unknown") + '</span>' +
+    '<table class="vgrid">' +
+      '<tr><td>Source Lat, Lon (K, L)</td><td><code>' + fmtCoord(s.lat) + ', ' + fmtCoord(s.lon) + '</code></td></tr>' +
+      '<tr><td>Within 500m of shore</td><td>' + w500Html + '</td></tr>' +
+      '<tr><td>Duplicate coords (T)</td><td>' + dupHtml + '</td></tr>' +
+      '<tr><td>Suggested Lat, Lon</td><td>' + sugHtml + '</td></tr>' +
+    '</table>' +
+    '<div class="vnotes"><b>Quality assessment &amp; notes:</b><br>' + escHtml(s.notes || "—") +
+      (s.sugDesc ? '<div style="margin-top:4px;color:#4a5d48"><b>Suggested basis:</b> ' + escHtml(s.sugDesc) + '</div>' : '') +
+    '</div>' +
+    actions;
+
+  var zSrc = $("vZoomSrc");
+  if (zSrc) zSrc.onclick = function() { map.setView([s.lat, s.lon], 15); };
+  var zSug = $("vZoomSug");
+  if (zSug) zSug.onclick = function() { map.setView([s.sugLat, s.sugLon], 15); };
+  var zBoth = $("vFitBoth");
+  if (zBoth) zBoth.onclick = function() {
+    map.fitBounds(L.latLngBounds([[s.lat, s.lon], [s.sugLat, s.sugLon]]).pad(0.25), { maxZoom: 15 });
+  };
+}
+
+function plotVerifySite(s, shouldZoom) {
+  verifyLayer.clearLayers();
+  _verifyHasSuggestedShown = false;
+  if (!s || typeof s.lat !== "number" || typeof s.lon !== "number") {
+    if (_lastLegend) legend(_lastLegend.mode, _lastLegend.max);
+    return;
+  }
+  var col = verifyStatusColor(s.status);
+  var showSug = !$("verifyShowSuggested") || $("verifyShowSuggested").checked;
+  var distinctSug = showSug && hasDistinctSuggested(s);
+
+  if (distinctSug) {
+    _verifyHasSuggestedShown = true;
+    var p1 = L.latLng(s.lat, s.lon);
+    var p2 = L.latLng(s.sugLat, s.sugLon);
+    var shiftM = p1.distanceTo(p2);
+    L.polyline([p1, p2], {
+      color: "#1565C0",
+      weight: 2.5,
+      dashArray: "6,6",
+      opacity: 0.9
+    }).bindTooltip("Shift to suggested shoreline: " + fmtDist(shiftM)).addTo(verifyLayer);
+
+    var sugMarker = L.marker([s.sugLat, s.sugLon], { icon: makeVerifyIcon("#1565C0", true), zIndexOffset: 900 });
+    sugMarker.bindTooltip("Suggested shoreline for #" + s.id + " " + (s.name || ""));
+    sugMarker.on("click", function(ev) {
+      L.DomEvent.stopPropagation(ev);
+      if (measuring) { addMeasurePt(sugMarker.getLatLng()); return; }
+      sugMarker.bindPopup(
+        '<div class="vpop">' +
+          '<span class="vstatus-pill" style="background:#1565C0">Suggested Shoreline</span>' +
+          '<h3>#' + s.id + ' &mdash; ' + escHtml(s.name || "Unnamed site") + '</h3>' +
+          '<table>' +
+            '<tr><td>Suggested Lat, Lon</td><td><code>' + fmtCoord(s.sugLat) + ', ' + fmtCoord(s.sugLon) + '</code></td></tr>' +
+            '<tr><td>Shift from source</td><td>' + fmtDist(shiftM) + '</td></tr>' +
+          '</table>' +
+          (s.sugDesc ? '<div class="vnotes">' + escHtml(s.sugDesc) + '</div>' : '') +
+        '</div>',
+        { maxWidth: 320 }
+      ).openPopup();
+    });
+    sugMarker.addTo(verifyLayer);
+  }
+
+  var srcMarker = L.marker([s.lat, s.lon], { icon: makeVerifyIcon(col, false), zIndexOffset: 1000 });
+  srcMarker.bindTooltip("#" + s.id + " " + (s.name || "Site") + " (" + (s.status || "") + ")");
+  srcMarker.on("click", function(ev) {
+    L.DomEvent.stopPropagation(ev);
+    if (measuring) { addMeasurePt(srcMarker.getLatLng()); return; }
+    srcMarker.bindPopup(verifyPopupHtml(s), { maxWidth: 340 }).openPopup();
+  });
+  srcMarker.addTo(verifyLayer);
+
+  if (shouldZoom !== false) {
+    if (distinctSug) {
+      map.fitBounds(L.latLngBounds([[s.lat, s.lon], [s.sugLat, s.sugLon]]).pad(0.28), { maxZoom: 15 });
+    } else {
+      map.setView([s.lat, s.lon], 15);
+    }
+  }
+  srcMarker.bindPopup(verifyPopupHtml(s), { maxWidth: 340 }).openPopup();
+  if (_lastLegend) legend(_lastLegend.mode, _lastLegend.max);
+}
+
+function selectVerifySite(siteId, scrollIntoView) {
+  var s = AUDIT.filter(function(x) { return x.id === siteId; })[0] || null;
+  _verifySelected = s;
+  var listEl = $("verifyList");
+  if (listEl) {
+    listEl.querySelectorAll(".verify-item.active").forEach(function(el) { el.classList.remove("active"); });
+    if (s) {
+      var activeEl = listEl.querySelector('.verify-item[data-id="' + s.id + '"]');
+      if (activeEl) {
+        activeEl.classList.add("active");
+        if (scrollIntoView) activeEl.scrollIntoView({ block: "nearest" });
+      }
+    }
+  }
+  renderVerifyDetail(s);
+  plotVerifySite(s, true);
+}
+
+function renderVerifyList() {
+  var listEl = $("verifyList");
+  if (!listEl) return;
+  var q = ($("verifySearch") ? $("verifySearch").value : "").trim().toLowerCase();
+  var sf = $("verifyStatusFilter") ? $("verifyStatusFilter").value : "all";
+
+  _verifyFiltered = AUDIT.filter(function(s) {
+    if (sf === "dup" && !(s.dup > 1)) return false;
+    else if (sf === "gt500" && s.w500 !== "No") return false;
+    else if (sf !== "all" && sf !== "dup" && sf !== "gt500" && s.status !== sf) return false;
+    if (q) {
+      var hay = (s.id + " " + s.name + " " + s.village + " " + s.admin2 + " " + s.admin1 + " " + s.country).toLowerCase();
+      if (hay.indexOf(q) < 0) return false;
+    }
+    return true;
+  });
+
+  if ($("verifyCount")) {
+    $("verifyCount").textContent = _verifyFiltered.length.toLocaleString() + " of " + AUDIT.length.toLocaleString() + " sites";
+  }
+
+  if (!_verifyFiltered.length) {
+    listEl.innerHTML = '<div class="note" style="padding:10px">No audit sites match the current search/filter.</div>';
+    return;
+  }
+
+  var selId = _verifySelected ? _verifySelected.id : null;
+  listEl.innerHTML = _verifyFiltered.map(function(s) {
+    var col = verifyStatusColor(s.status);
+    var sub = [s.country, s.admin2, s.village].filter(Boolean).join(" · ");
+    var tags = "";
+    if (s.dup > 1) tags += '<span class="vtag vtag-dup" title="Shared by ' + s.dup + ' sites">×' + s.dup + '</span>';
+    if (s.w500 === "No") tags += '<span class="vtag vtag-out" title="Outside 500m of shore">&gt;500m</span>';
+    return '<div class="verify-item' + (s.id === selId ? ' active' : '') + '" data-id="' + s.id + '" role="option">' +
+      '<span class="vdot" style="background:' + col + '" title="' + escHtml(s.status) + '"></span>' +
+      '<div class="vitem-main">' +
+        '<div class="vitem-top"><span class="vitem-id">#' + s.id + '</span><span class="vitem-name">' + escHtml(s.name || "Unnamed") + '</span></div>' +
+        '<div class="vitem-sub">' + escHtml(sub) + '</div>' +
+      '</div>' +
+      (tags ? '<div class="vitem-tags">' + tags + '</div>' : '') +
+    '</div>';
+  }).join("");
+}
+
+function stepVerify(delta) {
+  if (!_verifyFiltered.length) return;
+  var idx = -1;
+  if (_verifySelected) {
+    for (var i = 0; i < _verifyFiltered.length; i++) {
+      if (_verifyFiltered[i].id === _verifySelected.id) { idx = i; break; }
+    }
+  }
+  var nextIdx = idx < 0 ? (delta > 0 ? 0 : _verifyFiltered.length - 1) : (idx + delta + _verifyFiltered.length) % _verifyFiltered.length;
+  selectVerifySite(_verifyFiltered[nextIdx].id, true);
+}
+
+function initSiteVerification() {
+  var listEl = $("verifyList");
+  if (!listEl) return;
+
+  listEl.onclick = function(e) {
+    var item = e.target.closest(".verify-item");
+    if (!item) return;
+    selectVerifySite(+item.dataset.id, false);
+  };
+
+  if ($("verifySearch")) $("verifySearch").oninput = renderVerifyList;
+  if ($("verifyStatusFilter")) $("verifyStatusFilter").onchange = renderVerifyList;
+  if ($("verifyHideOther")) {
+    $("verifyHideOther").onchange = function() {
+      update();
+      updateFBA();
+    };
+  }
+  if ($("verifyShowSuggested")) {
+    $("verifyShowSuggested").onchange = function() {
+      if (_verifySelected) plotVerifySite(_verifySelected, false);
+    };
+  }
+  if ($("verifyPrev")) $("verifyPrev").onclick = function() { stepVerify(-1); };
+  if ($("verifyNext")) $("verifyNext").onclick = function() { stepVerify(1); };
+  if ($("verifyClearBtn")) {
+    $("verifyClearBtn").onclick = function() {
+      _verifySelected = null;
+      _verifyHasSuggestedShown = false;
+      verifyLayer.clearLayers();
+      listEl.querySelectorAll(".verify-item.active").forEach(function(el) { el.classList.remove("active"); });
+      renderVerifyDetail(null);
+      if (_lastLegend) legend(_lastLegend.mode, _lastLegend.max);
+    };
+  }
+
+  renderVerifyList();
+}
+
+buildWeights(); buildVars(); initFBAControls(); initSiteVerification(); window._fit=true; update();
 })();
